@@ -83,10 +83,16 @@ Ce plugin est distribué sous la licence GPL v2 ou supérieure. Voir le fichier 
 
 ## 🐛 Support
 
-Pour le support et les rapports de bugs, veuillez utiliser les [Issues GitHub](https://github.com/votre-username/qr-kermesse-v3-standalone/issues).
+Pour le support et les rapports de bugs, veuillez utiliser les [Issues GitHub](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues).
 
 ## 🔗 Liens utiles
 
 - [Documentation WordPress](https://developer.wordpress.org/)
 - [Standards de codage WordPress](https://developer.wordpress.org/coding-standards/)
 - [Guide des plugins WordPress](https://developer.wordpress.org/plugins/)
+
+## 🔗 Liens du projet
+
+- **GitHub** : [https://github.com/GregDepan/qr-kermesse-v3-standalone](https://github.com/GregDepan/qr-kermesse-v3-standalone)
+- **Issues** : [Signaler un problème](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues)
+- **Discussions** : [Forum du projet](https://github.com/GregDepan/qr-kermesse-v3-standalone/discussions)

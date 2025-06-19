@@ -4,7 +4,7 @@
 
 ### 1. Téléchargement
 ```bash
-git clone https://github.com/VOTRE-USERNAME/qr-kermesse-v3-standalone.git
+git clone https://github.com/GregDepan/qr-kermesse-v3-standalone.git
 cd qr-kermesse-v3-standalone
 ```
 
@@ -90,7 +90,7 @@ npm run build
 ## Support
 
 ### 🐛 Problèmes ?
-1. Vérifiez les [Issues GitHub](https://github.com/VOTRE-USERNAME/qr-kermesse-v3-standalone/issues)
+1. Vérifiez les [Issues GitHub](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues)
 2. Consultez la [documentation complète](README.md)
 3. Créez une nouvelle issue si nécessaire
 
@@ -104,8 +104,8 @@ npm run build
 - 📖 [Documentation complète](README.md)
 - 🔧 [Guide de contribution](CONTRIBUTING.md)
 - 📝 [Historique des versions](CHANGELOG.md)
-- 🐛 [Signaler un bug](https://github.com/VOTRE-USERNAME/qr-kermesse-v3-standalone/issues/new?template=bug_report.md)
-- ✨ [Demander une fonctionnalité](https://github.com/VOTRE-USERNAME/qr-kermesse-v3-standalone/issues/new?template=feature_request.md)
+- 🐛 [Signaler un bug](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues/new?template=bug_report.md)
+- ✨ [Demander une fonctionnalité](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues/new?template=feature_request.md)
 
 ---
 

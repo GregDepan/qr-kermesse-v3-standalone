@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: QR Kermesse V3 Standalone
- * Plugin URI: https://github.com/votre-repo/qr-kermesse-v3
+ * Plugin URI: https://github.com/GregDepan/qr-kermesse-v3-standalone
  * Description: Système complet de gestion d'événements avec QR codes, gestion des participants et scanner intégré.
  * Version: 3.0.0
- * Author: Votre Nom
- * Author URI: https://votre-site.com
+ * Author: Greg Depan
+ * Author URI: https://github.com/GregDepan
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: qr-kermesse

@@ -1,12 +1,12 @@
 {
-    "name": "votre-username/qr-kermesse-v3-standalone",
+    "name": "gregdepan/qr-kermesse-v3-standalone",
     "description": "Plugin WordPress pour la gestion d'événements avec QR codes",
     "type": "wordpress-plugin",
     "license": "MIT",
     "authors": [
         {
-            "name": "Votre Nom",
-            "email": "votre.email@example.com"
+            "name": "Greg Depan",
+            "email": "greg.depan@example.com"
         }
     ],
     "require": {
