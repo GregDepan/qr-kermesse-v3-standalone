@@ -1,0 +1,43 @@
+{
+    "name": "votre-username/qr-kermesse-v3-standalone",
+    "description": "Plugin WordPress pour la gestion d'événements avec QR codes",
+    "type": "wordpress-plugin",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Votre Nom",
+            "email": "votre.email@example.com"
+        }
+    ],
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "squizlabs/php_codesniffer": "^3.7",
+        "wp-coding-standards/wpcs": "^2.3",
+        "phpunit/phpunit": "^9.5",
+        "brain/monkey": "^2.6",
+        "mockery/mockery": "^1.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "QRKermesse\\": "includes/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "QRKermesse\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "cs": "phpcs --standard=WordPress .",
+        "cbf": "phpcbf --standard=WordPress .",
+        "lint": "find . -name '*.php' -exec php -l {} \\;"
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true
+        }
+    }
+}
