@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<ruleset name="QR Kermesse Coding Standards">
+    <description>Coding standards for QR Kermesse plugin</description>
+
+    <!-- Files to check -->
+    <file>.</file>
+
+    <!-- Exclude vendor directory -->
+    <exclude-pattern>vendor/*</exclude-pattern>
+    <exclude-pattern>node_modules/*</exclude-pattern>
+    <exclude-pattern>assets/lib/*</exclude-pattern>
+
+    <!-- WordPress Coding Standards -->
+    <rule ref="WordPress">
+        <!-- Allow short array syntax -->
+        <exclude name="Generic.Arrays.DisallowShortArraySyntax"/>
+        
+        <!-- Allow short echo syntax -->
+        <exclude name="WordPress.Security.EscapeOutput.UnsafePrintingFunction"/>
+    </rule>
+
+    <!-- WordPress Extra -->
+    <rule ref="WordPress-Extra"/>
+
+    <!-- WordPress Docs -->
+    <rule ref="WordPress-Docs"/>
+
+    <!-- Check PHP version compatibility -->
+    <config name="testVersion" value="7.4-"/>
+    <rule ref="PHPCompatibility"/>
+
+    <!-- Text Domain -->
+    <rule ref="WordPress.WP.I18n">
+        <properties>
+            <property name="text_domain" type="array" value="qr-kermesse"/>
+        </properties>
+    </rule>
+
+    <!-- Prefix for hooks and functions -->
+    <rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+        <properties>
+            <property name="prefixes" type="array" value="qr_kermesse,QR_Kermesse"/>
+        </properties>
+    </rule>
+</ruleset>
