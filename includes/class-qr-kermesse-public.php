@@ -1997,14 +1997,45 @@ class QR_Kermesse_Public {
             return;
         }
         global $wpdb;
-        $table = QR_Kermesse_Database::get_instance()->get_table_name('participants');
+        $database = QR_Kermesse_Database::get_instance();
+        $participants_table = $database->get_table_name('participants');
+        $events_table = $database->get_table_name('events');
+        
         // Recherche partielle sur nom, email, qr_code (insensible à la casse)
+        // FILTRÉ PAR ÉVÉNEMENT ACTIF pour éviter les doublons
         $like = '%' . $wpdb->esc_like($search) . '%';
+        
+        // Étape 1 : Chercher uniquement dans les événements actifs
+        // GROUP BY email pour éviter les doublons
         $query = $wpdb->prepare(
-            "SELECT id, name, email, qr_code, guest_quota FROM $table WHERE name LIKE %s OR email LIKE %s OR qr_code LIKE %s LIMIT 10",
-                       $like, $like, $like
+            "SELECT p.id, p.name, p.email, p.qr_code, p.guest_quota, p.event_id, e.name as event_name
+             FROM $participants_table p
+             JOIN $events_table e ON p.event_id = e.id
+             WHERE (p.name LIKE %s OR p.email LIKE %s OR p.qr_code LIKE %s)
+               AND e.status = 'active'
+               AND e.date_start <= NOW()
+               AND e.date_end >= NOW()
+             GROUP BY p.email
+             ORDER BY e.date_start DESC, p.name ASC
+             LIMIT 10",
+            $like, $like, $like
         );
         $results = $wpdb->get_results($query);
+        
+        // Étape 2 : Fallback - si aucun résultat actif, chercher dans l'événement le plus récent
+        if (empty($results)) {
+            $query = $wpdb->prepare(
+                "SELECT p.id, p.name, p.email, p.qr_code, p.guest_quota, p.event_id, e.name as event_name
+                 FROM $participants_table p
+                 JOIN $events_table e ON p.event_id = e.id
+                 WHERE (p.name LIKE %s OR p.email LIKE %s OR p.qr_code LIKE %s)
+                 GROUP BY p.email
+                 ORDER BY e.date_start DESC, p.name ASC
+                 LIMIT 10",
+                $like, $like, $like
+            );
+            $results = $wpdb->get_results($query);
+        }
         // Pour chaque participant, calculer le quota utilisé/restant
         $database = QR_Kermesse_Database::get_instance();
         foreach ($results as &$participant) {
