@@ -1,0 +1,2263 @@
+<?php
+/**
+ * Classe d'administration QR Kermesse V3
+ * 
+ * ⚠️ ATTENTION - FICHIER CRITIQUE ⚠️
+ * Ce fichier contient la logique principale d'administration du plugin.
+ * Toute modification doit être effectuée avec précaution.
+ * 
+ * SYSTÈMES CRITIQUES PROTÉGÉS :
+ * - Système d'envoi d'emails unifié (lignes ~850-1150)
+ * - Système de verrouillage anti-conflit (lignes ~1370-1410)
+ * - Handlers AJAX sécurisés (lignes ~1200-1360)
+ * - Rate limiting d'emails (1 min entre envois)
+ * 
+ * AVANT TOUTE MODIFICATION :
+ * 1. Sauvegarder ce fichier
+ * 2. Tester en environnement de développement
+ * 3. Vérifier les logs d'erreur PHP
+ * 4. Tester l'envoi d'emails d'accueil et de quota
+ * 
+ * @since 3.0.0
+ * @version Dernière correction : 23 juin 2025
+ */
+
+// Sécurité : Empêcher l'accès direct
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Classe principale d'administration QR Kermesse
+ * 
+ * ⚠️ SYSTÈME D'EMAILS UNIFIÉ ET PROTÉGÉ ⚠️
+ * Cette classe gère l'envoi sécurisé d'emails avec :
+ * - Verrouillage anti-conflit
+ * - Rate limiting (1 minute entre envois)
+ * - Templates personnalisés par événement
+ * - Gestion d'erreurs unifiée
+ * - Logs complets
+ */
+class QR_Kermesse_Admin {
+    
+    private static $instance = null;
+    private $database;
+    private $security;
+    
+    // ⚠️ CORRECTION PROTECTION - Système de verrouillage pour éviter les conflits d'emails ⚠️
+    private static $email_lock = [];
+    
+    private function __construct() {
+        // Charger les dépendances de façon sécurisée
+        if (class_exists('QR_Kermesse_Database')) {
+            $this->database = QR_Kermesse_Database::get_instance();
+        }
+        
+        if (class_exists('QR_Kermesse_Security')) {
+            $this->security = QR_Kermesse_Security::get_instance();
+        }
+        
+        // Initialiser l'administration
+        $this->init();
+    }
+    
+    public static function get_instance() {
+        if (self::$instance === null) {
+            self::$instance = new self();
+        }
+        return self::$instance;
+    }
+    
+    /**
+     * Initialisation de l'administration
+     */
+    public function init() {
+        add_action('admin_menu', [$this, 'add_admin_menu']);
+        add_action('admin_init', [$this, 'handle_admin_actions']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_admin_scripts']);
+        
+        // Actions AJAX
+        add_action('wp_ajax_qr_kermesse_add_participant', [$this, 'ajax_add_participant']);
+        add_action('wp_ajax_qr_kermesse_import_csv', [$this, 'ajax_import_csv']);
+        add_action('wp_ajax_qr_kermesse_send_emails', [$this, 'ajax_send_emails']);
+        add_action('wp_ajax_qr_kermesse_send_reminder_emails', [$this, 'ajax_send_reminder_emails']);
+        add_action('wp_ajax_qr_kermesse_approve_request', [$this, 'ajax_approve_request']);
+        
+        // Actions AJAX pour la gestion des emails
+        add_action('wp_ajax_qr_kermesse_test_email', [$this, 'ajax_test_email']);
+        add_action('wp_ajax_qr_kermesse_test_gmail_qr', [$this, 'ajax_test_gmail_qr']);
+        add_action('wp_ajax_qr_kermesse_send_bulk_emails', [$this, 'ajax_send_bulk_emails']);
+        add_action('wp_ajax_qr_kermesse_preview_template', [$this, 'ajax_preview_template']);
+        add_action('wp_ajax_qr_kermesse_dismiss_email_notice', [$this, 'ajax_dismiss_email_notice']);
+        
+        // Actions AJAX pour la gestion des participants
+        add_action('wp_ajax_qr_kermesse_get_participant', [$this, 'ajax_get_participant']);
+        add_action('wp_ajax_qr_kermesse_update_participant', [$this, 'ajax_update_participant']);
+        add_action('wp_ajax_nopriv_qr_kermesse_update_participant', [$this, 'ajax_update_participant']);
+        add_action('wp_ajax_qr_kermesse_delete_participant', [$this, 'ajax_delete_participant']);
+        add_action('wp_ajax_qr_kermesse_send_participant_email', [$this, 'ajax_send_participant_email']);
+        add_action('wp_ajax_qr_kermesse_get_scan_details', [$this, 'ajax_get_scan_details']);
+        add_action('wp_ajax_qr_kermesse_export_pdf', [$this, 'ajax_export_pdf']);
+        
+        // Action AJAX pour test Gmail
+        add_action('wp_ajax_qr_kermesse_test_gmail_qr', [$this, 'ajax_test_gmail_qr']);
+        
+        // Action AJAX pour reset des champs obligatoires
+        add_action('wp_ajax_qr_kermesse_reset_required_fields', [$this, 'ajax_reset_required_fields']);
+        
+        // Action AJAX pour suppression en masse des participants
+        add_action('wp_ajax_qr_kermesse_bulk_delete_participants', [ $this, 'ajax_bulk_delete_participants' ]);
+        
+        // ⚠️ HOOK CRITIQUE - NE PAS SUPPRIMER ⚠️
+        // Correction : handler pour charger le formulaire d'édition (HTML)
+        // Essentiel pour le fonctionnement du modal de modification des participants
+        add_action('wp_ajax_qr_kermesse_get_participant_edit_form', [ $this, 'ajax_get_participant_edit_form' ]);
+    }
+    
+    /**
+     * Gestion des actions d'administration
+     */
+    public function handle_admin_actions() {
+        // Vérifier qu'on est sur une page QR Kermesse
+        if (!isset($_GET['page']) || strpos($_GET['page'], 'qr-kermesse') !== 0) {
+            return;
+        }
+        
+        // Vérifier les permissions
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        
+        $action = $_GET['action'] ?? '';
+        
+        // Traiter la sauvegarde d'événement (POST)
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_GET['page'] === 'qr-kermesse-events' && in_array($action, ['add', 'edit'])) {
+            $result = $this->handle_event_save();
+            // La redirection est gérée dans handle_event_save()
+            return;
+        }
+        
+        // Traiter la suppression d'événement
+        if ($action === 'delete' && $_GET['page'] === 'qr-kermesse-events') {
+            $this->handle_event_delete();
+        }
+    }
+
+    /**
+     * Ajouter les menus d'administration
+     */
+    public function add_admin_menu() {
+        // Menu principal
+        add_menu_page(
+            'QR Kermesse',
+            'QR Kermesse',
+            'manage_options',
+            'qr-kermesse',
+            [$this, 'dashboard_page'],
+            'dashicons-tickets-alt',
+            30
+        );
+        
+        // Sous-menus
+        add_submenu_page(
+            'qr-kermesse',
+            'Tableau de bord',
+            'Tableau de bord',
+            'manage_options',
+            'qr-kermesse',
+            [$this, 'dashboard_page']
+        );
+        
+        add_submenu_page(
+            'qr-kermesse',
+            'Événements',
+            'Événements',
+            'manage_options',
+            'qr-kermesse-events',
+            [$this, 'events_page']
+        );
+        
+        add_submenu_page(
+            'qr-kermesse',
+            'Participants',
+            'Participants',
+            'manage_options',
+            'qr-kermesse-participants',
+            [$this, 'participants_page']
+        );
+        
+        add_submenu_page(
+            'qr-kermesse',
+            'Demandes de quota',
+            'Demandes de quota',
+            'manage_options',
+            'qr-kermesse-quota-requests',
+            [$this, 'quota_requests_page']
+        );
+        
+        add_submenu_page(
+            'qr-kermesse',
+            'Paramètres',
+            'Paramètres',
+            'manage_options',
+            'qr-kermesse-settings',
+            [$this, 'settings_page']
+        );
+        
+        add_submenu_page(
+            'qr-kermesse',
+            'Utilisateurs Scanner',
+            'Utilisateurs Scanner',
+            'manage_options',
+            'qr-kermesse-scanner-users',
+            [$this, 'scanner_users_page']
+        );
+        
+        // Page cachée pour la configuration des emails par événement (accès direct par URL)
+        add_submenu_page(
+            null, // pas de menu visible
+            'Configurer les emails',
+            'Configurer les emails',
+            'manage_options',
+            'qr-kermesse-emails',
+            function() {
+                // Inclure le fichier si la fonction n'existe pas
+                if (!function_exists('qr_kermesse_admin_emails_page')) {
+                    require_once QR_KERMESSE_PATH . 'includes/admin-emails-page.php';
+                }
+                if (function_exists('qr_kermesse_admin_emails_page')) {
+                    qr_kermesse_admin_emails_page();
+                } else {
+                    echo '<div class="wrap"><h1>Erreur</h1><p>Impossible de charger la page de configuration des emails.</p></div>';
+                }
+            }
+        );
+        
+        add_submenu_page(
+            'qr-kermesse',
+            'Statistiques avancées',
+            'Statistiques avancées',
+            'manage_options',
+            'qr-kermesse-advanced-stats',
+            function() {
+                // Inclusion dynamique de la classe de stats avancées
+                $stats_file = QR_KERMESSE_PATH . 'includes/class-qr-kermesse-stats.php';
+                if (file_exists($stats_file)) {
+                    require_once $stats_file;
+                    if (class_exists('QR_Kermesse_Stats')) {
+                        QR_Kermesse_Stats::get_instance()->show_stats_page();
+                    } else {
+                        echo '<div class="wrap"><h1>Erreur</h1><p>Classe QR_Kermesse_Stats introuvable.</p></div>';
+                    }
+                } else {
+                    echo '<div class="wrap"><h1>Erreur</h1><p>Fichier de statistiques avancées manquant.</p></div>';
+                }
+            }
+        );
+    }
+    
+    /**
+     * Charger les scripts et styles admin
+     */
+    public function enqueue_admin_scripts($hook) {
+        if (strpos($hook, 'qr-kermesse') === false) {
+            return;
+        }
+        
+        // Styles
+        wp_enqueue_style('qr-kermesse-admin', QR_KERMESSE_URL . 'assets/css/admin.css', [], QR_KERMESSE_VERSION . '-' . time());
+        
+        // Scripts
+        wp_enqueue_script('qr-kermesse-admin', QR_KERMESSE_URL . 'assets/js/admin.js', ['jquery'], QR_KERMESSE_VERSION . '-' . time(), false); // Charger dans le header
+        
+        // Variables pour AJAX
+        wp_localize_script('qr-kermesse-admin', 'qr_kermesse_admin', [
+            'ajaxurl' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce('qr_kermesse_admin'),
+            'strings' => [
+                'confirm_delete' => __('Êtes-vous sûr de vouloir supprimer cet élément ?', 'qr-kermesse'),
+                'error_generic' => __('Une erreur s\'est produite', 'qr-kermesse'),
+                'success_saved' => __('Enregistré avec succès', 'qr-kermesse')
+            ]
+        ]);
+        
+        // Script de fallback pour les fonctions modales
+        $fallback_script = "
+        // Définir les fonctions globalement si elles n'existent pas encore
+        if (typeof window.openModal !== 'function') {
+            window.openModal = function(modalId) {
+                const modal = document.getElementById(modalId);
+                if (modal) {
+                    modal.style.display = 'flex';
+                    setTimeout(function() {
+                        if (modal.classList) {
+                            modal.classList.add('show');
+                        }
+                    }, 10);
+                }
+            };
+        }
+        
+        if (typeof window.closeModal !== 'function') {
+            window.closeModal = function(modalId) {
+                const modal = document.getElementById(modalId);
+                if (modal) {
+                    if (modal.classList && modal.classList.contains('show')) {
+                        modal.classList.remove('show');
+                        setTimeout(function() {
+                            modal.style.display = 'none';
+                        }, 300);
+                    } else {
+                        modal.style.display = 'none';
+                    }
+                }
+            };
+        }
+        
+        if (typeof window.showAddParticipantModal !== 'function') {
+            window.showAddParticipantModal = function() {
+                window.openModal('add-participant-modal');
+            };
+        }
+        ";
+        
+        wp_add_inline_script('qr-kermesse-admin', $fallback_script);
+    }
+    
+    /**
+     * Page du tableau de bord
+     */
+    public function dashboard_page() {
+        $user = wp_get_current_user();
+        $greeting = $this->get_greeting();
+        ?>
+        <div class="wrap qr-kermesse-admin">
+            <!-- Header moderne avec accueil -->
+            <div class="qr-kermesse-dashboard-header">
+                <div class="qr-kermesse-welcome">
+                    <h1>
+                        <span class="dashicons dashicons-tickets-alt"></span>
+                        <?php echo $greeting; ?>, <?php echo esc_html($user->display_name); ?> !
+                    </h1>
+                    <p class="qr-kermesse-subtitle">Gérez vos événements et participants depuis votre tableau de bord</p>
+                </div>
+                <div class="qr-kermesse-quick-stats">
+                    <?php if ($this->database && $this->database->tables_exist()): ?>
+                        <?php $this->display_quick_metrics(); ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <!-- Actions rapides -->
+            <div class="qr-kermesse-card qr-kermesse-actions-section">
+                <h2><span class="dashicons dashicons-admin-tools"></span> Actions rapides</h2>
+                <div class="qr-kermesse-actions-grid">
+                    <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>" class="qr-kermesse-action-card qr-kermesse-action-primary">
+                        <div class="qr-kermesse-action-icon">
+                            <span class="dashicons dashicons-plus-alt"></span>
+                        </div>
+                        <div class="qr-kermesse-action-content">
+                            <h3>Nouvel événement</h3>
+                            <p>Créer un événement rapidement</p>
+                        </div>
+                    </a>
+                    
+                    <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events'); ?>" class="qr-kermesse-action-card qr-kermesse-action-events">
+                        <div class="qr-kermesse-action-icon">
+                            <span class="dashicons dashicons-calendar-alt"></span>
+                        </div>
+                        <div class="qr-kermesse-action-content">
+                            <h3>Événements</h3>
+                            <p>Gérer vos événements</p>
+                        </div>
+                    </a>
+                    
+                    <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants'); ?>" class="qr-kermesse-action-card qr-kermesse-action-participants">
+                        <div class="qr-kermesse-action-icon">
+                            <span class="dashicons dashicons-groups"></span>
+                        </div>
+                        <div class="qr-kermesse-action-content">
+                            <h3>Participants</h3>
+                            <p>Gérer les participants</p>
+                        </div>
+                    </a>
+                    
+                    <a href="<?php echo admin_url('admin.php?page=qr-kermesse-advanced-stats'); ?>" class="qr-kermesse-action-card qr-kermesse-action-stats">
+                        <div class="qr-kermesse-action-icon">
+                            <span class="dashicons dashicons-chart-line"></span>
+                        </div>
+                        <div class="qr-kermesse-action-content">
+                            <h3>Statistiques</h3>
+                            <p>Analyses avancées</p>
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+            <?php if ($this->database && $this->database->tables_exist()): ?>
+                <!-- Statistiques détaillées -->
+                <div class="qr-kermesse-stats-section">
+                    <h2><span class="dashicons dashicons-chart-bar"></span> Vue d'ensemble</h2>
+                    <div class="qr-kermesse-stats-cards">
+                        <?php $this->display_dashboard_stats(); ?>
+                    </div>
+                </div>
+
+                <!-- Activité récente -->
+                <div class="qr-kermesse-card">
+                    <h2><span class="dashicons dashicons-clock"></span> Activité récente</h2>
+                    <?php $this->display_recent_activity(); ?>
+                </div>
+            <?php else: ?>
+                <div class="qr-kermesse-card qr-kermesse-setup-card">
+                    <div class="qr-kermesse-setup-icon">
+                        <span class="dashicons dashicons-admin-tools"></span>
+                    </div>
+                    <h2>Configuration requise</h2>
+                    <p>Les tables de base de données ne sont pas encore créées. Le plugin sera entièrement fonctionnel après l'activation complète.</p>
+                    <button type="button" class="button button-primary" onclick="location.reload()">
+                        <span class="dashicons dashicons-update"></span> Vérifier à nouveau
+                    </button>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+
+    /**
+     * Obtenir un message d'accueil selon l'heure
+     */
+    private function get_greeting() {
+        $hour = (int) current_time('H');
+        
+        if ($hour < 12) {
+            return 'Bonjour';
+        } elseif ($hour < 18) {
+            return 'Bon après-midi';
+        } else {
+            return 'Bonsoir';
+        }
+    }
+
+    /**
+     * Métriques rapides dans l'en-tête
+     */
+    private function display_quick_metrics() {
+        if (!$this->database) {
+            return;
+        }
+        
+        $stats = $this->database->get_general_stats();
+        ?>
+        <div class="qr-kermesse-quick-metric">
+            <div class="qr-kermesse-metric-number"><?php echo $stats['events_total']; ?></div>
+            <div class="qr-kermesse-metric-label">Événements</div>
+        </div>
+        <div class="qr-kermesse-quick-metric">
+            <div class="qr-kermesse-metric-number"><?php echo $stats['participants_total']; ?></div>
+            <div class="qr-kermesse-metric-label">Participants</div>
+        </div>
+        <div class="qr-kermesse-quick-metric">
+            <div class="qr-kermesse-metric-number"><?php echo $stats['quota_total']; ?></div>
+            <div class="qr-kermesse-metric-label">Quota total</div>
+        </div>
+        <div class="qr-kermesse-quick-metric">
+            <div class="qr-kermesse-metric-number"><?php echo $stats['scans_today']; ?></div>
+            <div class="qr-kermesse-metric-label">Scans aujourd'hui</div>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Afficher les statistiques du tableau de bord
+     */
+    private function display_dashboard_stats() {
+        if (!$this->database) {
+            return;
+        }
+        
+        $stats = $this->database->get_general_stats();
+        
+        ?>
+        <div class="qr-kermesse-stat-card qr-kermesse-stat-events">
+            <div class="qr-kermesse-stat-icon">
+                <span class="dashicons dashicons-calendar-alt"></span>
+            </div>
+            <div class="qr-kermesse-stat-content">
+                <div class="qr-kermesse-stat-number"><?php echo $stats['events_total']; ?></div>
+                <div class="qr-kermesse-stat-label">Événements</div>
+                <?php if ($stats['events_active'] > 0): ?>
+                    <div class="qr-kermesse-stat-detail">
+                        <span class="qr-kermesse-badge qr-kermesse-badge-success"><?php echo $stats['events_active']; ?> actif(s)</span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        
+        <div class="qr-kermesse-stat-card qr-kermesse-stat-participants">
+            <div class="qr-kermesse-stat-icon">
+                <span class="dashicons dashicons-groups"></span>
+            </div>
+            <div class="qr-kermesse-stat-content">
+                <div class="qr-kermesse-stat-number"><?php echo $stats['participants_total']; ?></div>
+                <div class="qr-kermesse-stat-label">Participants</div>
+                <?php if ($stats['participants_checked'] > 0): ?>
+                    <div class="qr-kermesse-stat-detail">
+                        <span class="qr-kermesse-badge qr-kermesse-badge-info"><?php echo $stats['participants_checked']; ?> présent(s)</span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        
+        <div class="qr-kermesse-stat-card qr-kermesse-stat-scans">
+            <div class="qr-kermesse-stat-icon">
+                <span class="dashicons dashicons-visibility"></span>
+            </div>
+            <div class="qr-kermesse-stat-content">
+                <div class="qr-kermesse-stat-number"><?php echo $stats['scans_today']; ?></div>
+                <div class="qr-kermesse-stat-label">Scans aujourd'hui</div>
+                <div class="qr-kermesse-stat-detail">
+                    <span class="qr-kermesse-badge qr-kermesse-badge-primary">Temps réel</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="qr-kermesse-stat-card qr-kermesse-stat-quota">
+            <div class="qr-kermesse-stat-icon">
+                <span class="dashicons dashicons-tickets"></span>
+            </div>
+            <div class="qr-kermesse-stat-content">
+                <div class="qr-kermesse-stat-number"><?php echo $stats['quota_total']; ?></div>
+                <div class="qr-kermesse-stat-label">Quota total autorisé</div>
+                <div class="qr-kermesse-stat-detail">
+                    <span class="qr-kermesse-badge qr-kermesse-badge-warning">Invités max</span>
+                </div>
+            </div>
+        </div>
+
+        <?php
+        // Calcul du taux de participation si possible
+        if ($stats['participants_total'] > 0) {
+            $participation_rate = round(($stats['participants_checked'] / $stats['participants_total']) * 100);
+        } else {
+            $participation_rate = 0;
+        }
+        ?>
+        
+        <div class="qr-kermesse-stat-card qr-kermesse-stat-rate">
+            <div class="qr-kermesse-stat-icon">
+                <span class="dashicons dashicons-chart-pie"></span>
+            </div>
+            <div class="qr-kermesse-stat-content">
+                <div class="qr-kermesse-stat-number"><?php echo $participation_rate; ?>%</div>
+                <div class="qr-kermesse-stat-label">Taux de participation</div>
+                <div class="qr-kermesse-progress-bar">
+                    <div class="qr-kermesse-progress-fill" style="width: <?php echo $participation_rate; ?>%"></div>
+                </div>
+            </div>
+        </div>
+        <?php
+    }
+
+    /**
+     * Afficher l'activité récente
+     */
+    private function display_recent_activity() {
+        if (!$this->database) {
+            echo '<p>Base de données non disponible.</p>';
+            return;
+        }
+
+        global $wpdb;
+        $scans_table = $this->database->get_table_name('scans');
+        $participants_table = $this->database->get_table_name('participants');
+        $events_table = $this->database->get_table_name('events');
+        $users_table = $wpdb->users;
+
+        // Récupérer les 10 derniers scans
+        $recent_scans = $this->database->get_results(
+            "SELECT s.scanned_at, p.name as participant_name, e.name as event_name, u.display_name as scanner_name
+             FROM $scans_table s
+             JOIN $participants_table p ON s.participant_id = p.id
+             JOIN $events_table e ON p.event_id = e.id
+             LEFT JOIN $users_table u ON s.scanned_by = u.ID
+             ORDER BY s.scanned_at DESC
+             LIMIT 10"
+        );
+
+        if (empty($recent_scans)) {
+            echo '<div class="qr-kermesse-empty-state">';
+            echo '<span class="dashicons dashicons-clock"></span>';
+            echo '<p>Aucune activité récente pour le moment.</p>';
+            echo '</div>';
+            return;
+        }
+
+        echo '<div class="qr-kermesse-activity-list">';
+        foreach ($recent_scans as $scan) {
+            $time_ago = human_time_diff(strtotime($scan->scanned_at), current_time('timestamp'));
+            $scanner = $scan->scanner_name ?: 'Scanner automatique';
+            
+            echo '<div class="qr-kermesse-activity-item">';
+            echo '<div class="qr-kermesse-activity-icon">';
+            echo '<span class="dashicons dashicons-visibility"></span>';
+            echo '</div>';
+            echo '<div class="qr-kermesse-activity-content">';
+            echo '<div class="qr-kermesse-activity-title">';
+            echo '<strong>' . esc_html($scan->participant_name) . '</strong> scanné pour <em>' . esc_html($scan->event_name) . '</em>';
+            echo '</div>';
+            echo '<div class="qr-kermesse-activity-meta">';
+            echo 'Par ' . esc_html($scanner) . ' • Il y a ' . $time_ago;
+            echo '</div>';
+            echo '</div>';
+            echo '</div>';
+        }
+        echo '</div>';
+    }
+    
+    /**
+     * Page des événements
+     */
+    public function events_page() {
+        // Gérer les actions
+        $action = $_GET['action'] ?? 'list';
+        $event_id = $_GET['id'] ?? 0;
+        
+        // Gestion de la suppression
+        if ($action === 'delete') {
+            $this->handle_event_delete();
+            return;
+        }
+        
+        switch ($action) {
+            case 'add':
+            case 'edit':
+                $this->event_form_page($action, $event_id);
+                break;
+            case 'list':
+            default:
+                $this->events_list_page();
+                break;
+        }
+    }
+    
+    /**
+     * Afficher la liste des événements
+     */
+    private function events_list_page() {
+        // Préparer les données pour le template
+        $events = [];
+        
+        if ($this->database) {
+            $table_name = $this->database->get_table_name('events');
+            $query = "SELECT * FROM {$table_name} ORDER BY created_at DESC";
+            $events = $this->database->get_results($query);
+            
+            // Ajouter les compteurs de participants
+            for ($i = 0; $i < count($events); $i++) {
+                $events[$i]->participant_count = $this->database->get_var(
+                    "SELECT COUNT(*) FROM {$this->database->get_table_name('participants')} WHERE event_id = %d",
+                    [$events[$i]->id]
+                ) ?: 0;
+            }
+        }
+        
+        // Charger le template avec les données
+        $template_path = QR_KERMESSE_PATH . 'templates/events-list.php';
+        if (file_exists($template_path)) {
+            include $template_path;
+        } else {
+            echo '<div class="wrap"><h1>Événements</h1><p>Template de liste non trouvé.</p></div>';
+        }
+    }
+    
+    /**
+     * Afficher le formulaire d'événement
+     */
+    private function event_form_page($action, $event_id = 0) {
+        // Le traitement POST est maintenant géré dans handle_admin_actions()
+        
+        // Charger le template du formulaire
+        $template_path = QR_KERMESSE_PATH . 'templates/event-form.php';
+        if (file_exists($template_path)) {
+            include $template_path;
+        } else {
+            echo '<div class="wrap"><h1>Formulaire d\'événement</h1><p>Template de formulaire non trouvé.</p></div>';
+        }
+    }
+    
+    /**
+     * Traitement de la sauvegarde d'événement
+     */
+    private function handle_event_save($is_ajax = false) {
+        // Vérifications de sécurité
+        if (!wp_verify_nonce($_POST['qr_kermesse_nonce'] ?? '', 'save_event')) {
+            return new WP_Error('security_error', 'Erreur de sécurité');
+        }
+        
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('permission_error', 'Permissions insuffisantes');
+        }
+        
+        if (!$this->database) {
+            return new WP_Error('database_error', 'Erreur de base de données');
+        }
+        
+        // Protection contre les doubles soumissions
+        $submission_id = sanitize_text_field($_POST['submission_id'] ?? '');
+        if ($submission_id) {
+            $recent_submission = get_transient('qr_kermesse_submission_' . $submission_id);
+            if ($recent_submission) {
+                // Redirection vers la page des événements si double soumission
+                if (!$is_ajax) {
+                    wp_redirect(admin_url('admin.php?page=qr-kermesse-events&message=already_saved'));
+                    exit;
+                }
+                return new WP_Error('duplicate_submission', 'Soumission déjà traitée');
+            }
+            // Marquer cette soumission comme traitée pour 30 secondes
+            set_transient('qr_kermesse_submission_' . $submission_id, true, 30);
+        }
+        
+        // Récupération et validation des données
+        $data = [
+            'name' => sanitize_text_field($_POST['name'] ?? ''),
+            'description' => sanitize_textarea_field($_POST['description'] ?? ''),
+            'date_start' => sanitize_text_field($_POST['date_start'] ?? ''),
+            'date_end' => sanitize_text_field($_POST['date_end'] ?? ''),
+            'location' => sanitize_text_field($_POST['location'] ?? ''),
+            'status' => sanitize_text_field($_POST['status'] ?? 'draft'),
+            'allow_guests' => isset($_POST['allow_guests']) ? 1 : 0,
+            'default_guest_quota' => intval($_POST['default_guest_quota'] ?? 0),
+            'require_approval' => isset($_POST['require_approval']) ? 1 : 0,
+        ];
+        
+        // Validation des dates
+        if (strtotime($data['date_end']) <= strtotime($data['date_start'])) {
+            add_action('admin_notices', function() {
+                echo '<div class="notice notice-error"><p>La date de fin doit être après la date de début.</p></div>';
+            });
+            return new WP_Error('date_validation', 'La date de fin doit être après la date de début.');
+        }
+        
+        $event_id = intval($_POST['event_id'] ?? 0);
+        $new_event_id = 0;
+        
+        if ($event_id > 0) {
+            // Mise à jour
+            $data['updated_at'] = current_time('mysql');
+            $result = $this->database->update('events', $data, ['id' => $event_id]);
+            $new_event_id = $event_id;
+        } else {
+            // Création
+            $data['created_at'] = current_time('mysql');
+            $data['updated_at'] = current_time('mysql');
+            $result = $this->database->insert('events', $data);
+            $new_event_id = $result;
+        }
+        
+        if ($result !== false && $new_event_id) {
+            // Enregistrer les champs obligatoires
+            $required_fields = isset($_POST['required_fields']) ? (array)$_POST['required_fields'] : [];
+            if (!in_array('email', $required_fields)) {
+                $required_fields[] = 'email';
+            }
+            
+            // On supprime les anciens pour être sûr
+            $this->database->delete('event_settings', ['event_id' => $new_event_id, 'setting_key' => 'required_fields']);
+            $this->database->insert('event_settings', [
+                'event_id' => $new_event_id,
+                'setting_key' => 'required_fields',
+                'setting_value' => json_encode(array_values($required_fields))
+            ]);
+
+            // Redirection
+            if ($is_ajax) {
+                return ['updated' => ($event_id > 0), 'created' => !($event_id > 0)];
+            } else {
+                $redirect_url = admin_url('admin.php?page=qr-kermesse-events&' . ($event_id > 0 ? 'updated=1' : 'created=1'));
+                wp_redirect($redirect_url);
+                exit;
+            }
+        }
+        
+        // En cas d'erreur, afficher un message
+        return new WP_Error('save_error', 'Erreur lors de la sauvegarde de l\'événement.');
+    }
+    
+    /**
+     * Gérer la suppression d'un événement
+     */
+    private function handle_event_delete() {
+        $event_id = intval($_GET['id'] ?? 0);
+        
+        if (!$event_id) {
+            wp_redirect(admin_url('admin.php?page=qr-kermesse-events'));
+            exit;
+        }
+        
+        // Vérification du nonce
+        if (!wp_verify_nonce($_GET['_wpnonce'] ?? '', 'delete_event_' . $event_id)) {
+            wp_die('Erreur de sécurité');
+        }
+        
+        if (!current_user_can('manage_options')) {
+            wp_die('Permissions insuffisantes');
+        }
+        
+        if (!$this->database) {
+            wp_die('Erreur de base de données');
+        }
+        
+        // Vérifier si l'événement a des participants
+        $participant_count = $this->database->get_var(
+            "SELECT COUNT(*) FROM {$this->database->get_table_name('participants')} WHERE event_id = %d",
+            [$event_id]
+        );
+        
+        if ($participant_count > 0) {
+            // Supprimer d'abord les participants et leurs données associées
+            $participant_ids = $this->database->get_col(
+                "SELECT id FROM {$this->database->get_table_name('participants')} WHERE event_id = %d",
+                [$event_id]
+            );
+            
+            // Supprimer les scans
+            foreach ($participant_ids as $participant_id) {
+                $this->database->delete('scans', ['participant_id' => $participant_id]);
+                $this->database->delete('participant_requests', ['participant_id' => $participant_id]);
+                $this->database->delete('email_logs', ['participant_id' => $participant_id]);
+            }
+            
+            // Supprimer les participants
+            $this->database->delete('participants', ['event_id' => $event_id]);
+        }
+        
+        // Supprimer les paramètres de l'événement
+        $this->database->delete('event_settings', ['event_id' => $event_id]);
+        
+        // Supprimer l'événement
+        $result = $this->database->delete('events', ['id' => $event_id]);
+        
+        if ($result !== false) {
+            // Redirection avec message de succès
+            wp_redirect(admin_url('admin.php?page=qr-kermesse-events&deleted=1'));
+        } else {
+            // Redirection avec message d'erreur
+            wp_redirect(admin_url('admin.php?page=qr-kermesse-events&error=delete'));
+        }
+        exit;
+    }
+    
+    /**
+     * Page des participants
+     */
+    public function participants_page() {
+        // Récupérer l'événement sélectionné
+        $event_id = $_GET['event_id'] ?? 0;
+        
+        if (!$event_id) {
+            // Afficher la sélection d'événement
+            $this->participants_event_selection();
+            return;
+        }
+        
+        // Préparer les données pour le template
+        $event = null;
+        $participants = [];
+        $stats = [];
+        
+        if ($this->database) {
+            // Récupérer l'événement
+            $event = $this->database->get_row(
+                "SELECT * FROM {$this->database->get_table_name('events')} WHERE id = %d",
+                [$event_id]
+            );
+            
+            if (!$event) {
+                echo '<div class="wrap"><h1>Erreur</h1><p>Événement non trouvé.</p></div>';
+                return;
+            }
+            
+            // Récupérer les participants avec les statistiques de scan
+            if (class_exists('QR_Kermesse_Participants')) {
+                $participants_manager = QR_Kermesse_Participants::get_instance();
+                $participants = $participants_manager->get_participants_by_event($event_id, ['limit' => 1000]);
+            } else {
+                // Fallback en cas de problème avec la classe
+                $participants = $this->database->get_results(
+                    "SELECT * FROM {$this->database->get_table_name('participants')} 
+                     WHERE event_id = %d ORDER BY created_at DESC",
+                    [$event_id]
+                );
+            }
+            
+            // Calculer les statistiques
+            $stats = [
+                'total' => count($participants),
+                'checked_in' => 0,
+                'registered' => 0,
+                'cancelled' => 0
+            ];
+            
+            foreach ($participants as $participant) {
+                $stats[$participant->status]++;
+            }
+        }
+        
+        // Charger le template avec les données
+        $template_path = QR_KERMESSE_PATH . 'templates/participants-list.php';
+        if (file_exists($template_path)) {
+            include $template_path;
+        } else {
+            echo '<div class="wrap"><h1>Participants</h1><p>Template de participants non trouvé.</p></div>';
+        }
+    }
+    
+    /**
+     * Sélection d'événement pour les participants
+     */
+    private function participants_event_selection() {
+        if (!$this->database) {
+            echo '<div class="wrap"><h1>Erreur</h1><p>Base de données non disponible.</p></div>';
+            return;
+        }
+        
+        $events = $this->database->get_results(
+            "SELECT * FROM {$this->database->get_table_name('events')} ORDER BY date_start DESC"
+        );
+        
+        ?>
+        <div class="wrap qr-kermesse-admin">
+            <h1>
+                <span class="dashicons dashicons-groups"></span>
+                Gestion des participants
+            </h1>
+            
+            <div class="qr-kermesse-card">
+                <h2>Sélectionner un événement</h2>
+                <p>Choisissez l'événement pour lequel vous souhaitez gérer les participants :</p>
+                
+                <?php if (empty($events)): ?>
+                    <p><em>Aucun événement trouvé. <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>">Créer un événement</a></em></p>
+                <?php else: ?>
+                    <div class="qr-kermesse-events-grid">
+                        <?php foreach ($events as $event): ?>
+                            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $event->id); ?>" class="qr-kermesse-event-card">
+                                <h3><?php echo esc_html($event->name); ?></h3>
+                                <p><?php echo esc_html($event->location); ?></p>
+                                <small>
+                                    <?php echo date('d/m/Y', strtotime($event->date_start)); ?> - 
+                                    <?php echo date('d/m/Y', strtotime($event->date_end)); ?>
+                                </small>
+                                <span class="status status-<?php echo esc_attr($event->status); ?>">
+                                    <?php echo ucfirst($event->status); ?>
+                                </span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Page des demandes de quota d'invités
+     */
+    public function quota_requests_page() {
+        // Charger le template des demandes de quota
+        $template_path = QR_KERMESSE_PATH . 'templates/quota-requests.php';
+        if (file_exists($template_path)) {
+            include $template_path;
+        } else {
+            echo '<div class="wrap"><h1>Demandes de quota</h1><p>Template de demandes non trouvé.</p></div>';
+        }
+    }
+
+    /**
+     * Page des paramètres
+     */
+    public function settings_page() {
+        ?>
+        <div class="wrap qr-kermesse-admin">
+            <h1>
+                <span class="dashicons dashicons-admin-settings"></span>
+                Paramètres QR Kermesse
+            </h1>
+            
+            <div class="qr-kermesse-card">
+                <h2>Configuration générale</h2>
+                <p>Les paramètres seront disponibles dans une version ultérieure.</p>
+                
+                <h3>État du système</h3>
+                <ul>
+                    <li><strong>Version :</strong> <?php echo QR_KERMESSE_VERSION; ?></li>
+                    <li><strong>Base de données :</strong> 
+                        <?php if ($this->database && $this->database->tables_exist()): ?>
+                            <span style="color: green;">✓ Tables créées</span>
+                        <?php else: ?>
+                            <span style="color: red;">✗ Tables manquantes</span>
+                        <?php endif; ?>
+                    </li>
+                    <li><strong>PHP :</strong> <?php echo PHP_VERSION; ?></li>
+                    <li><strong>WordPress :</strong> <?php echo get_bloginfo('version'); ?></li>
+                </ul>
+            </div>
+        </div>
+        <?php
+    }
+    
+    /**
+     * AJAX - Ajouter un participant
+     */
+    public function ajax_add_participant() {
+        // Vérification de sécurité
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+        
+        if (!$this->database) {
+            wp_send_json_error('Base de données non disponible');
+        }
+        
+        // Utiliser la classe Participants si disponible
+        if (class_exists('QR_Kermesse_Participants')) {
+            $participants = QR_Kermesse_Participants::get_instance();
+            $result = $participants->add_participant($_POST);
+            
+            if ($result) {
+                wp_send_json_success([
+                    'message' => 'Participant ajouté avec succès',
+                    'participant_id' => $result
+                ]);
+            } else {
+                wp_send_json_error('Erreur lors de l\'ajout du participant');
+            }
+        } else {
+            wp_send_json_error('Classe Participants non disponible');
+        }
+    }
+    
+    /**
+     * Générer un code QR unique
+     */
+    private function generate_qr_code($event_id) {
+        $prefix = 'QRK-' . $event_id . '-';
+        $unique_part = strtoupper(substr(md5(uniqid(mt_rand(), true)), 0, 8));
+        return $prefix . $unique_part;
+    }
+    
+    /**
+     * AJAX - Récupérer les données d'un participant
+     */
+    public function ajax_get_participant() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+        
+        $participant_id = intval($_POST['participant_id']);
+        
+        if (!$participant_id) {
+            wp_send_json_error('ID participant manquant');
+        }
+        
+        $participant = $this->database->get_row(
+            "SELECT * FROM {$this->database->get_table_name('participants')} WHERE id = %d",
+            [$participant_id]
+        );
+        
+        if ($participant) {
+            wp_send_json_success($participant);
+        } else {
+            wp_send_json_error('Participant introuvable');
+        }
+    }
+    
+    /**
+     * AJAX - Obtenir le formulaire d'édition d'un participant
+     * 
+     * ⚠️  FONCTION CRITIQUE - NE PAS SUPPRIMER OU MODIFIER ⚠️
+     * Cette fonction est essentielle pour le fonctionnement du modal de modification
+     * des participants dans l'interface admin. Sa suppression rendrait impossible
+     * la modification des participants via l'interface.
+     * 
+     * Utilisée par: templates/participants-list.php (fonction editParticipant)
+     * Hook: wp_ajax_qr_kermesse_get_participant_edit_form
+     * 
+     * @since 2024-06-24 - Fonction restaurée après disparition
+     * @critical Cette fonction ne doit jamais être supprimée
+     */
+    public function ajax_get_participant_edit_form() {
+        // ⚠️ PROTECTION CRITIQUE ⚠️ - Ne pas modifier cette vérification
+        if (!function_exists('check_ajax_referer')) {
+            wp_send_json_error(['message' => 'Fonction WordPress manquante']);
+            return;
+        }
+        
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => 'Permissions insuffisantes']);
+        }
+        
+        $participant_id = intval($_POST['participant_id']);
+        
+        if (!$participant_id) {
+            wp_send_json_error(['message' => 'ID participant manquant']);
+        }
+        
+        $participant = $this->database->get_row(
+            "SELECT * FROM {$this->database->get_table_name('participants')} WHERE id = %d",
+            [$participant_id]
+        );
+        
+        if (!$participant) {
+            wp_send_json_error(['message' => 'Participant introuvable']);
+        }
+        
+        // Obtenir les champs obligatoires pour cet événement
+        $required_fields = ['email']; // Par défaut
+        if (class_exists('QR_Kermesse_Participants')) {
+            $required_fields = QR_Kermesse_Participants::get_instance()->get_required_fields($participant->event_id);
+        }
+        
+        // Générer le HTML du formulaire
+        ob_start();
+        ?>
+        <form id="edit-participant-form">
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                    Nom<?php if(in_array('name', $required_fields)) echo ' <span style="color: #e74c3c; font-weight: bold;">*</span>'; ?>
+                </label>
+                <input type="text" name="name" value="<?php echo esc_attr($participant->name); ?>" <?php if(in_array('name', $required_fields)) echo 'required'; ?>
+                       style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+            </div>
+            
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                    Prénom<?php if(in_array('first_name', $required_fields)) echo ' <span style="color: #e74c3c; font-weight: bold;">*</span>'; ?>
+                </label>
+                <input type="text" name="first_name" value="<?php echo esc_attr($participant->first_name); ?>" <?php if(in_array('first_name', $required_fields)) echo 'required'; ?>
+                       style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+            </div>
+            
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                    Email <span style="color: #e74c3c; font-weight: bold;">*</span>
+                </label>
+                <input type="email" name="email" value="<?php echo esc_attr($participant->email); ?>" required
+                       style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+            </div>
+            
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                    Téléphone<?php if(in_array('phone', $required_fields)) echo ' <span style="color: #e74c3c; font-weight: bold;">*</span>'; ?>
+                </label>
+                <input type="tel" name="phone" value="<?php echo esc_attr($participant->phone); ?>" <?php if(in_array('phone', $required_fields)) echo 'required'; ?>
+                       style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+            </div>
+            
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                    Adresse<?php if(in_array('address', $required_fields)) echo ' <span style="color: #e74c3c; font-weight: bold;">*</span>'; ?>
+                </label>
+                <textarea name="address" rows="2" <?php if(in_array('address', $required_fields)) echo 'required'; ?>
+                          style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; resize: vertical; box-sizing: border-box; font-family: inherit;"><?php echo esc_textarea($participant->address); ?></textarea>
+            </div>
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 18px;">
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                        Code postal<?php if(in_array('postal_code', $required_fields)) echo ' <span style="color: #e74c3c; font-weight: bold;">*</span>'; ?>
+                    </label>
+                    <input type="text" name="postal_code" value="<?php echo esc_attr($participant->postal_code); ?>" <?php if(in_array('postal_code', $required_fields)) echo 'required'; ?>
+                           style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                        Ville<?php if(in_array('city', $required_fields)) echo ' <span style="color: #e74c3c; font-weight: bold;">*</span>'; ?>
+                    </label>
+                    <input type="text" name="city" value="<?php echo esc_attr($participant->city); ?>" <?php if(in_array('city', $required_fields)) echo 'required'; ?>
+                           style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+                </div>
+            </div>
+            
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                    Quota d'invités
+                </label>
+                <input type="number" name="guest_quota" value="<?php echo esc_attr($participant->guest_quota); ?>" min="0" max="10"
+                       style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+            </div>
+            
+            <div style="margin-bottom: 18px;">
+                <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
+                    Statut
+                </label>
+                <select name="status" style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
+                    <option value="registered" <?php selected($participant->status, 'registered'); ?>>Inscrit</option>
+                    <option value="checked_in" <?php selected($participant->status, 'checked_in'); ?>>Présent</option>
+                    <option value="cancelled" <?php selected($participant->status, 'cancelled'); ?>>Annulé</option>
+                </select>
+            </div>
+            
+            <input type="hidden" name="participant_id" value="<?php echo $participant->id; ?>">
+            <input type="hidden" name="event_id" value="<?php echo $participant->event_id; ?>">
+        </form>
+        <?php
+        $form_html = ob_get_clean();
+        
+        wp_send_json_success(['form_html' => $form_html]);
+    }
+    // ⚠️ FIN DE FONCTION CRITIQUE - ajax_get_participant_edit_form ⚠️
+    // Cette fonction ne doit JAMAIS être supprimée ou déplacée
+    // Elle est essentielle pour la modification des participants
+
+    /**
+     * AJAX - Mettre à jour un participant
+     */
+    public function ajax_update_participant() {
+        // Vérifier le nonce (peut être différent pour les utilisateurs publics)
+        $nonce_action = isset($_POST['modification_token']) ? 'qr_modify_quota' : 'qr_kermesse_admin';
+        if (!wp_verify_nonce($_POST['nonce'], $nonce_action)) {
+            wp_send_json_error('Nonce invalide');
+        }
+        
+        $participant_id = intval($_POST['participant_id']);
+        
+        if (!$participant_id) {
+            wp_send_json_error('ID participant manquant');
+        }
+        
+        // Vérifier l'authentification : soit admin, soit token valide
+        $has_admin_access = current_user_can('manage_options');
+        $has_token_access = false;
+        
+        if (!$has_admin_access && isset($_POST['modification_token'])) {
+            // Vérifier la validité du token
+            $token = sanitize_text_field($_POST['modification_token']);
+            $participant_data = $this->database->get_row(
+                "SELECT id, modification_token, token_expires_at FROM {$this->database->get_table_name('participants')} 
+                 WHERE id = %d AND modification_token = %s",
+                [$participant_id, $token]
+            );
+            
+            if ($participant_data && $participant_data->token_expires_at > current_time('mysql')) {
+                $has_token_access = true;
+                error_log("QR Kermesse: Token valide trouvé pour participant $participant_id");
+            } else {
+                error_log("QR Kermesse: Token invalide ou expiré pour participant $participant_id");
+            }
+        }
+        
+        if (!$has_admin_access && !$has_token_access) {
+            wp_send_json_error('Permissions insuffisantes ou token invalide');
+        }
+        
+        if (!$participant_id) {
+            wp_send_json_error('ID participant manquant');
+        }
+        
+        // Préparer les données à mettre à jour
+        $data = [
+            'name' => sanitize_text_field($_POST['name']),
+            'first_name' => sanitize_text_field($_POST['first_name']),
+            'email' => sanitize_email($_POST['email']),
+            'phone' => sanitize_text_field($_POST['phone']),
+            'address' => sanitize_textarea_field($_POST['address']),
+            'postal_code' => sanitize_text_field($_POST['postal_code']),
+            'city' => sanitize_text_field($_POST['city']),
+            'guest_quota' => intval($_POST['guest_quota']),
+            'status' => sanitize_text_field($_POST['status']),
+            'updated_at' => current_time('mysql')
+        ];
+        
+        // Validation
+        if (empty($data['email'])) {
+            wp_send_json_error('Email est obligatoire');
+        }
+        
+        if (!is_email($data['email'])) {
+            wp_send_json_error('Adresse email invalide');
+        }
+        
+        // Vérifier l'unicité de l'email (sauf pour ce participant, et dans le même événement)
+        $existing = $this->database->get_var(
+            "SELECT id FROM {$this->database->get_table_name('participants')} 
+             WHERE email = %s AND id != %d AND event_id = %d",
+            [$data['email'], $participant_id, intval($_POST['event_id'])]
+        );
+        if ($existing) {
+            wp_send_json_error('Cette adresse email est déjà utilisée par un autre participant pour cet événement');
+        }
+        
+        $updated = $this->database->update(
+            'participants',
+            $data,
+            ['id' => $participant_id]
+        );
+        
+        if ($updated !== false) {
+            wp_send_json_success(['message' => 'Participant modifié avec succès']);
+        } else {
+            wp_send_json_error('Erreur lors de la modification du participant');
+        }
+    }
+    
+    /**
+     * AJAX - Supprimer un participant
+     */
+    public function ajax_delete_participant() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+        
+        $participant_id = intval($_POST['participant_id']);
+        
+        if (!$participant_id) {
+            wp_send_json_error('ID participant manquant');
+        }
+        
+        // Vérifier que le participant existe
+        $participant = $this->database->get_row(
+            "SELECT id, name, email FROM {$this->database->get_table_name('participants')} WHERE id = %d",
+            [$participant_id]
+        );
+        
+        if (!$participant) {
+            wp_send_json_error('Participant introuvable');
+        }
+        
+        // Supprimer également les scans et logs liés
+        $this->database->delete('scans', ['participant_id' => $participant_id]);
+        $this->database->delete('email_logs', ['participant_id' => $participant_id]);
+        
+        // Supprimer le participant
+        $deleted = $this->database->delete('participants', ['id' => $participant_id]);
+        
+        if ($deleted) {
+            wp_send_json_success([
+                'message' => 'Participant supprimé avec succès',
+                'participant' => $participant
+            ]);
+        } else {
+            wp_send_json_error('Erreur lors de la suppression du participant');
+        }
+    }
+    
+    /**
+     * ⚠️ MÉTHODE CRITIQUE - AJAX - Envoyer un email à un participant ⚠️
+     * 
+     * SYSTÈME UNIFIÉ D'ENVOI D'EMAILS AVEC PROTECTION :
+     * - Verrouillage anti-conflit par participant/action
+     * - Rate limiting (1 minute entre envois)
+     * - Templates personnalisés par événement
+     * - Gestion d'erreurs complète avec logs
+     * - Variables dynamiques (QR, liens, données participant)
+     * 
+     * ⚠️ NE PAS MODIFIER SANS TESTS COMPLETS ⚠️
+     * Toute modification peut affecter l'envoi d'emails d'accueil.
+     */
+    public function ajax_send_participant_email() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+        
+        // ⚠️ CORRECTION PROTECTION - Nettoyer les verrous expirés ⚠️
+        $this->clean_expired_locks();
+        
+        $participant_id = intval($_POST['participant_id']);
+        if (!$participant_id) {
+            wp_send_json_error('ID participant manquant');
+        }
+        
+        // ⚠️ CORRECTION PROTECTION - Acquérir le verrou ⚠️
+        if (!$this->acquire_email_lock($participant_id, 'welcome')) {
+            wp_send_json_error('Un email est déjà en cours d\'envoi pour ce participant. Veuillez patienter.');
+        }
+        
+        // ⚠️ CORRECTION RATE LIMITING - Vérifier la fréquence d'envoi ⚠️
+        if (!$this->can_send_email($participant_id, 'welcome')) {
+            $this->release_email_lock($participant_id, 'welcome');
+            wp_send_json_error('Un email a déjà été envoyé récemment à ce participant. Veuillez patienter avant de renvoyer.');
+        }
+        
+        try {
+            // Récupérer le participant avec les données de l'événement
+            $participant = $this->database->get_row(
+                "SELECT p.*, e.name as event_name, e.location, e.date_start, e.date_end 
+                 FROM {$this->database->get_table_name('participants')} p 
+                 JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id 
+                 WHERE p.id = %d",
+                [$participant_id]
+            );
+            if (!$participant) {
+                wp_send_json_error('Participant introuvable');
+            }
+            if (!is_email($participant->email)) {
+                wp_send_json_error('Adresse email invalide pour ce participant');
+            }
+            
+            // Charger le template d'accueil personnalisé (ou fallback défaut)
+            require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
+            $email_handler = QR_Kermesse_Email::get_instance();
+            require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email-template.php';
+            $email_template = new QR_Kermesse_Email_Template();
+            $template = $email_template->get_by_event_type($participant->event_id, 'welcome');
+            $template_body = $template ? $template->body : null;
+            
+            // ⚠️ CORRECTION - Générer le QR code image ⚠️
+            $qr_image = $email_handler->generate_qr_code_image($participant->qr_code);
+            
+            // Générer le lien de modification
+            $modification_link = home_url("/qr-modify?token=" . $email_handler->generate_modification_token($participant->id));
+            
+            // Remplacement des variables dynamiques via process_email_variables
+            $body = $template_body
+                ? $email_handler->process_email_variables($template_body, $participant, $qr_image, $modification_link)
+                : $email_handler->get_email_template($participant, $qr_image);
+            $subject = $template && !empty($template->subject)
+                ? $email_handler->process_email_variables($template->subject, $participant, $qr_image, $modification_link)
+                : 'Bienvenue à ' . $participant->event_name;
+            
+            // Envoi de l'email
+            $result = $email_handler->send_email($participant->email, $subject, $body);
+            
+            // Log dans la table email_logs
+            $this->database->insert('email_logs', [
+                'participant_id' => $participant->id,
+                'event_id' => $participant->event_id,
+                'type' => 'welcome',
+                'status' => $result['success'] ? 'sent' : 'error',
+                'sent_at' => current_time('mysql'),
+                'error_message' => $result['success'] ? '' : ($result['error'] ?? '')
+            ]);
+            
+            // Mettre à jour le statut d'envoi du participant
+            if ($result['success']) {
+                $this->database->update(
+                    'participants',
+                    [
+                        'email_sent' => 1,
+                        'email_sent_at' => current_time('mysql'),
+                        'last_email_attempt' => current_time('mysql')
+                    ],
+                    ['id' => $participant_id]
+                );
+                wp_send_json_success([
+                    'message' => 'Email envoyé avec succès à ' . $participant->email,
+                    'participant' => $participant
+                ]);
+            } else {
+                wp_send_json_error('Erreur lors de l\'envoi : ' . $result['error']);
+            }
+        } finally {
+            // ⚠️ CORRECTION PROTECTION - Libérer le verrou ⚠️
+            $this->release_email_lock($participant_id, 'welcome');
+        }
+    }
+
+    /**
+     * AJAX - Envoyer des emails (en masse, template d'accueil personnalisé)
+     */
+    public function ajax_send_emails() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+
+        // Vérifier que les IDs de participants ont été fournis
+        $participant_ids = $_POST['participant_ids'] ?? [];
+        if (empty($participant_ids) || !is_array($participant_ids)) {
+            wp_send_json_error('Aucun participant sélectionné');
+        }
+
+        // Charger les classes nécessaires
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email-template.php';
+        
+        $email_handler = QR_Kermesse_Email::get_instance();
+        $email_template = new QR_Kermesse_Email_Template();
+        
+        $sent = 0;
+        $errors = [];
+        
+        foreach ($participant_ids as $participant_id) {
+            $participant_id = intval($participant_id);
+            
+            // Récupérer les données du participant avec l'événement
+            $participant = $this->database->get_row(
+                "SELECT p.*, e.name as event_name, e.location, e.date_start, e.date_end 
+                 FROM {$this->database->get_table_name('participants')} p 
+                 JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id 
+                 WHERE p.id = %d",
+                [$participant_id]
+            );
+            
+            if (!$participant || !is_email($participant->email)) {
+                $errors[] = "Participant ID {$participant_id} : email invalide";
+                continue;
+            }
+            
+            // Vérifier le rate limiting (optionnel)
+            if (!$this->can_send_email($participant_id, 'welcome')) {
+                $errors[] = "Participant {$participant->email} : email déjà envoyé récemment";
+                continue;
+            }
+            
+            // Acquérir un verrou pour éviter les doublons
+            if (!$this->acquire_email_lock($participant_id, 'welcome')) {
+                $errors[] = "Participant {$participant->email} : traitement en cours";
+                continue;
+            }
+            
+            try {
+                // Récupérer le template personnalisé pour l'événement
+                $template = $email_template->get_by_event_type($participant->event_id, 'welcome');
+                
+                // Générer le QR code
+                $qr_image = $email_handler->generate_qr_code_image($participant->qr_code);
+                
+                // Générer le lien de modification
+                $modification_link = home_url("/qr-modify?token=" . $email_handler->generate_modification_token($participant->id));
+                
+                // Préparer le contenu de l'email
+                if ($template && !empty($template->body)) {
+                    $body = $email_handler->process_email_variables($template->body, $participant, $qr_image, $modification_link);
+                } else {
+                    $body = $email_handler->get_email_template($participant, $qr_image);
+                }
+                
+                // Préparer le sujet
+                if ($template && !empty($template->subject)) {
+                    $subject = $email_handler->process_email_variables($template->subject, $participant, $qr_image, $modification_link);
+                } else {
+                    $subject = 'Bienvenue à ' . $participant->event_name;
+                }
+                
+                // Envoyer l'email
+                $result = $email_handler->send_email($participant->email, $subject, $body);
+                
+                // Logger l'envoi
+                $this->database->insert('email_logs', [
+                    'participant_id' => $participant->id,
+                    'event_id' => $participant->event_id,
+                    'type' => 'welcome',
+                    'status' => $result['success'] ? 'sent' : 'error',
+                    'sent_at' => current_time('mysql'),
+                    'error_message' => $result['success'] ? '' : ($result['error'] ?? '')
+                ]);
+                
+                if ($result['success']) {
+                    // Mettre à jour le statut du participant
+                    $this->database->update(
+                        'participants',
+                        [
+                            'email_sent' => 1,
+                            'email_sent_at' => current_time('mysql'),
+                            'last_email_attempt' => current_time('mysql')
+                        ],
+                        ['id' => $participant_id]
+                    );
+                    $sent++;
+                } else {
+                    $errors[] = "Participant {$participant->email} : " . ($result['error'] ?? 'Erreur inconnue');
+                }
+                
+            } catch (Exception $e) {
+                $errors[] = "Participant {$participant->email} : " . $e->getMessage();
+            } finally {
+                // Libérer le verrou
+                $this->release_email_lock($participant_id, 'welcome');
+            }
+        }
+        
+        // Préparer le message de résultat
+        $message = "{$sent} email(s) envoyé(s) avec succès";
+        if (!empty($errors)) {
+            $message .= ". Erreurs : " . implode(', ', array_slice($errors, 0, 3));
+            if (count($errors) > 3) {
+                $message .= " (et " . (count($errors) - 3) . " autres)";
+            }
+        }
+        
+        wp_send_json_success(['message' => $message]);
+    }
+
+    /**
+     * AJAX - Envoyer des emails de rappel aux participants sélectionnés
+     */
+    public function ajax_send_reminder_emails() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+
+        // Vérifier que les IDs de participants ont été fournis
+        $participant_ids = $_POST['participant_ids'] ?? [];
+        if (empty($participant_ids) || !is_array($participant_ids)) {
+            wp_send_json_error('Aucun participant sélectionné');
+        }
+
+        // Charger les classes nécessaires
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email-template.php';
+        
+        $email_handler = QR_Kermesse_Email::get_instance();
+        $email_template = new QR_Kermesse_Email_Template();
+        
+        $sent = 0;
+        $errors = [];
+        
+        foreach ($participant_ids as $participant_id) {
+            $participant_id = intval($participant_id);
+            
+            // Récupérer les données du participant avec l'événement
+            $participant = $this->database->get_row(
+                "SELECT p.*, e.name as event_name, e.location, e.date_start, e.date_end 
+                 FROM {$this->database->get_table_name('participants')} p 
+                 JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id 
+                 WHERE p.id = %d",
+                [$participant_id]
+            );
+            
+            if (!$participant || !is_email($participant->email)) {
+                $errors[] = "Participant ID {$participant_id} : email invalide";
+                continue;
+            }
+            
+            // Vérifier le rate limiting pour les emails de rappel
+            if (!$this->can_send_email($participant_id, 'reminder')) {
+                $errors[] = "Participant {$participant->email} : email de rappel déjà envoyé récemment";
+                continue;
+            }
+            
+            // Acquérir un verrou pour éviter les doublons
+            if (!$this->acquire_email_lock($participant_id, 'reminder')) {
+                $errors[] = "Participant {$participant->email} : traitement en cours";
+                continue;
+            }
+            
+            try {
+                // Récupérer le template de rappel personnalisé pour l'événement
+                $template = $email_template->get_by_event_type($participant->event_id, 'reminder');
+                
+                // Générer le QR code
+                $qr_image = $email_handler->generate_qr_code_image($participant->qr_code);
+                
+                // Générer le lien de modification
+                $modification_link = home_url("/qr-modify?token=" . $email_handler->generate_modification_token($participant->id));
+                
+                // Préparer le contenu de l'email
+                if ($template && !empty($template->body)) {
+                    $body = $email_handler->process_email_variables($template->body, $participant, $qr_image, $modification_link);
+                } else {
+                    // Template par défaut pour rappel
+                    $default_body = "Bonjour {$participant->first_name},<br><br>Petit rappel pour l'événement {$participant->event_name} le " . date('d/m/Y à H:i', strtotime($participant->date_start)) . " à {$participant->location}.<br><br>Votre QR code d'accès :<br>{$qr_image}<br><br>À très bientôt !";
+                    $body = $email_handler->process_email_variables($default_body, $participant, $qr_image, $modification_link);
+                }
+                
+                // Préparer le sujet
+                if ($template && !empty($template->subject)) {
+                    $subject = $email_handler->process_email_variables($template->subject, $participant, $qr_image, $modification_link);
+                } else {
+                    $subject = 'Rappel - ' . $participant->event_name;
+                }
+                
+                // Envoyer l'email
+                $result = $email_handler->send_email($participant->email, $subject, $body);
+                
+                // Logger l'envoi
+                $this->database->insert('email_logs', [
+                    'participant_id' => $participant->id,
+                    'event_id' => $participant->event_id,
+                    'type' => 'reminder',
+                    'status' => $result['success'] ? 'sent' : 'error',
+                    'sent_at' => current_time('mysql'),
+                    'error_message' => $result['success'] ? '' : ($result['error'] ?? '')
+                ]);
+                
+                if ($result['success']) {
+                    // Mettre à jour la dernière tentative d'envoi
+                    $this->database->update(
+                        'participants',
+                        [
+                            'last_email_attempt' => current_time('mysql')
+                        ],
+                        ['id' => $participant_id]
+                    );
+                    $sent++;
+                } else {
+                    $errors[] = "Participant {$participant->email} : " . ($result['error'] ?? 'Erreur inconnue');
+                }
+                
+            } catch (Exception $e) {
+                $errors[] = "Participant {$participant->email} : " . $e->getMessage();
+            } finally {
+                // Libérer le verrou
+                $this->release_email_lock($participant_id, 'reminder');
+            }
+        }
+        
+        // Préparer le message de résultat
+        $message = "{$sent} email(s) de rappel envoyé(s) avec succès";
+        if (!empty($errors)) {
+            $message .= ". Erreurs : " . implode(', ', array_slice($errors, 0, 3));
+            if (count($errors) > 3) {
+                $message .= " (et " . (count($errors) - 3) . " autres)";
+            }
+        }
+        
+        wp_send_json_success(['message' => $message]);
+    }
+
+    /**
+     * AJAX - Importer un fichier CSV de participants
+     */
+    public function ajax_import_csv() {
+        try {
+            check_ajax_referer('qr_kermesse_admin', 'nonce');
+            if (!current_user_can('manage_options')) {
+                wp_send_json_error('Permissions insuffisantes');
+            }
+
+            // Vérifier qu'un fichier a été envoyé
+            if (!isset($_FILES['csv_file'])) {
+                wp_send_json_error('Aucun fichier CSV fourni');
+            }
+
+            // Vérifier l'event_id
+            $event_id = intval($_POST['event_id'] ?? 0);
+            if (!$event_id) {
+                wp_send_json_error('ID d\'événement requis');
+            }
+
+            // Charger la classe d'import CSV
+            $csv_import_file = QR_KERMESSE_PATH . 'includes/class-qr-kermesse-csv-import.php';
+            if (!file_exists($csv_import_file)) {
+                error_log("QR Kermesse: Fichier CSV import introuvable: $csv_import_file");
+                wp_send_json_error('Fichier d\'import CSV introuvable');
+            }
+            
+            require_once $csv_import_file;
+            
+            if (!class_exists('QR_Kermesse_CSV_Import')) {
+                error_log("QR Kermesse: Classe QR_Kermesse_CSV_Import non trouvée après chargement");
+                wp_send_json_error('Classe d\'import CSV non disponible');
+            }
+            
+            $csv_import = QR_Kermesse_CSV_Import::get_instance();
+            
+            if (!$csv_import) {
+                error_log("QR Kermesse: Impossible d'instancier QR_Kermesse_CSV_Import");
+                wp_send_json_error('Impossible d\'initialiser l\'import CSV');
+            }
+
+            // Effectuer l'import
+            $result = $csv_import->import_file($_FILES['csv_file'], [
+                'event_id' => $event_id
+            ]);
+
+            if ($result['success']) {
+                wp_send_json_success([
+                    'message' => sprintf(
+                        '%d participant(s) importé(s) sur %d ligne(s) traitée(s)', 
+                        $result['imported'], 
+                        $result['total_rows']
+                    ),
+                    'imported' => $result['imported'],
+                    'total_rows' => $result['total_rows'],
+                    'errors' => $result['errors']
+                ]);
+            } else {
+                wp_send_json_error($result['message']);
+            }
+        } catch (Exception $e) {
+            error_log("QR Kermesse: Erreur lors de l'import CSV: " . $e->getMessage());
+            error_log("QR Kermesse: Stack trace: " . $e->getTraceAsString());
+            wp_send_json_error('Erreur lors de l\'import: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * AJAX - Récupérer les détails des scans d'un participant
+     */
+    public function ajax_get_scan_details() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+
+        $participant_id = intval($_POST['participant_id'] ?? 0);
+        if (!$participant_id) {
+            wp_send_json_error('ID participant requis');
+        }
+
+        // Récupérer les informations du participant
+        $participant = $this->database->get_row(
+            "SELECT p.*, e.name as event_name 
+             FROM {$this->database->get_table_name('participants')} p 
+             LEFT JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id 
+             WHERE p.id = %d",
+            [$participant_id]
+        );
+
+        if (!$participant) {
+            wp_send_json_error('Participant non trouvé');
+        }
+
+        // Récupérer les scans du participant
+        $scans = $this->database->get_results(
+            "SELECT * FROM {$this->database->get_table_name('scans')} 
+             WHERE participant_id = %d 
+             ORDER BY scanned_at DESC",
+            [$participant_id]
+        );
+
+        // Construire le HTML d'affichage
+        $html = '<div style="padding: 10px;">';
+        $html .= '<h4 style="margin-top: 0; color: #2c3e50;">🧑‍🤝‍🧑 ' . esc_html($participant->name);
+        if ($participant->first_name) {
+            $html .= ' ' . esc_html($participant->first_name);
+        }
+        $html .= '</h4>';
+
+        $html .= '<div style="background: #f8f9fa; padding: 12px; border-radius: 6px; margin-bottom: 15px; border-left: 4px solid #667eea;">';
+        $html .= '<strong>📧 Email :</strong> ' . esc_html($participant->email) . '<br>';
+        $html .= '<strong>🎫 Code QR :</strong> <code>' . esc_html($participant->qr_code) . '</code><br>';
+        $html .= '<strong>👥 Quota invités :</strong> ' . intval($participant->guest_quota);
+        $html .= '</div>';
+
+        if (empty($scans)) {
+            $html .= '<div style="text-align: center; padding: 20px; color: #6c757d; background: #f8f9fa; border-radius: 8px;">';
+            $html .= '🔍 Aucun scan enregistré pour ce participant.';
+            $html .= '</div>';
+        } else {
+            $html .= '<h5 style="color: #2c3e50; margin-bottom: 10px;">📊 Historique des scans (' . count($scans) . ')</h5>';
+            $html .= '<div style="max-height: 300px; overflow-y: auto;">';
+            
+            foreach ($scans as $scan) {
+                $scan_date = date('d/m/Y à H:i:s', strtotime($scan->scanned_at));
+                $html .= '<div style="background: white; border: 1px solid #e9ecef; border-radius: 6px; padding: 10px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">';
+                $html .= '<div style="display: flex; justify-content: space-between; align-items: center;">';
+                $html .= '<div>';
+                $html .= '<strong style="color: #28a745;">✅ Scan validé</strong><br>';
+                $html .= '<small style="color: #6c757d;">🕒 ' . $scan_date . '</small>';
+                if (!empty($scan->location)) {
+                    $html .= '<br><small style="color: #6c757d;">📍 ' . esc_html($scan->location) . '</small>';
+                }
+                $html .= '</div>';
+                if (!empty($scan->guests_count)) {
+                    $html .= '<div style="background: #e8f4fd; color: #0066cc; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">';
+                    $html .= '👥 ' . intval($scan->guests_count) . ' invité(s)';
+                    $html .= '</div>';
+                }
+                $html .= '</div>';
+                $html .= '</div>';
+            }
+            $html .= '</div>';
+
+            // Statistiques
+            $total_guests_scanned = array_sum(array_column($scans, 'guests_count'));
+            $html .= '<div style="background: #e8f4fd; padding: 12px; border-radius: 6px; margin-top: 15px; border-left: 4px solid #2196F3;">';
+            $html .= '<strong>📈 Résumé :</strong><br>';
+            $html .= '• Nombre total de scans : <strong>' . count($scans) . '</strong><br>';
+            $html .= '• Total invités scannés : <strong>' . $total_guests_scanned . '</strong> / ' . intval($participant->guest_quota);
+            $html .= '</div>';
+        }
+
+        $html .= '</div>';
+
+        wp_send_json_success(['html' => $html]);
+    }
+
+    /**
+     * Page de gestion des templates d'emails par événement
+     */
+    public function emails_page() {
+        if (!$this->database) {
+            echo '<div class="wrap"><h1>Erreur</h1><p>Base de données non disponible.</p></div>';
+            return;
+        }
+        // Récupérer la liste des événements
+        $events = $this->database->get_results(
+            "SELECT * FROM {$this->database->get_table_name('events')} ORDER BY date_start DESC"
+        );
+        // Récupérer les templates d'emails (par type et par événement)
+        $templates = $this->database->get_results(
+            "SELECT * FROM {$this->database->get_table_name('email_templates')} ORDER BY event_id, type"
+        );
+        $templates_by_event = [];
+        foreach ($templates as $tpl) {
+            $templates_by_event[$tpl->event_id][$tpl->type] = $tpl;
+        }
+        ?>
+        <div class="wrap qr-kermesse-admin">
+            <h1>Gestion des templates d'emails</h1>
+            <p>Configurez les modèles d'emails personnalisés pour chaque événement et chaque type d'email (accueil, rappel, etc.).</p>
+            <?php if (empty($events)): ?>
+                <p><em>Aucun événement trouvé.</em></p>
+            <?php else: ?>
+                <table class="widefat">
+                    <thead>
+                        <tr>
+                            <th>Événement</th>
+                            <th>Type d'email</th>
+                            <th>Sujet</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($events as $event):
+                            $event_templates = $templates_by_event[$event->id] ?? [];
+                            foreach ([['welcome', 'Accueil'], ['reminder', 'Rappel']] as $type):
+                                $tpl = $event_templates[$type[0]] ?? null;
+                        ?>
+                        <tr>
+                            <td><?php echo esc_html($event->name); ?></td>
+                            <td><?php echo esc_html($type[1]); ?></td>
+                            <td><?php echo $tpl ? esc_html($tpl->subject) : '<em>Non défini</em>'; ?></td>
+                            <td>
+                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-emails&event_id=' . $event->id . '&type=' . $type[0]); ?>" class="button">Éditer</a>
+                            </td>
+                        </tr>
+                        <?php endforeach; endforeach; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Page des utilisateurs scanner
+     */
+    public function scanner_users_page() {
+        $template_path = QR_KERMESSE_PATH . 'templates/scanner-users.php';
+        if (file_exists($template_path)) {
+            include $template_path;
+        } else {
+            echo '<div class="wrap"><h1>Utilisateurs Scanner</h1><p>Template non trouvé.</p></div>';
+        }
+    }
+    
+    /**
+     * ⚠️ MÉTHODE CRITIQUE - AJAX - Approuver ou rejeter une demande de quota ⚠️
+     * 
+     * SYSTÈME UNIFIÉ DE TRAITEMENT DES DEMANDES DE QUOTA :
+     * - Mise à jour sécurisée du statut en base
+     * - Envoi automatique d'email de notification
+     * - Utilise le même système d'emails que ajax_send_participant_email
+     * - Protection anti-conflit et rate limiting
+     * - Templates personnalisés (quota_approved/quota_refused)
+     * 
+     * ⚠️ NE PAS MODIFIER SANS TESTS COMPLETS ⚠️
+     * Cette méthode gère l'intégralité du workflow d'approbation.
+     */
+    public function ajax_approve_request() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => 'Permissions insuffisantes']);
+        }
+        if (!$this->database) {
+            wp_send_json_error(['message' => 'Base de données non disponible']);
+        }
+        
+        // Récupérer les paramètres (compatibilité avec le JS existant)
+        $request_action = sanitize_text_field($_POST['request_action'] ?? '');
+        $request_id = intval($_POST['request_id'] ?? 0);
+        
+        // Log pour debug
+        error_log('QR Kermesse AJAX: Paramètres reçus - action: ' . $request_action . ', request_id: ' . $request_id);
+        
+        if (empty($request_action) || !$request_id) {
+            wp_send_json_error(['message' => 'Paramètres manquants (action ou request_id)']);
+        }
+        
+        $valid_actions = ['approve', 'reject'];
+        if (!in_array($request_action, $valid_actions)) {
+            wp_send_json_error(['message' => 'Action invalide: ' . $request_action]);
+        }
+        
+        $table = $this->database->get_table_name('participant_requests');
+        $status = ($request_action === 'approve') ? 'approved' : 'rejected';
+        
+        // Vérifier que la demande existe et est en attente
+        $existing_request = $this->database->get_row(
+            "SELECT * FROM $table WHERE id = %d AND status = 'pending'", 
+            [$request_id]
+        );
+        
+        if (!$existing_request) {
+            wp_send_json_error(['message' => 'Demande introuvable ou déjà traitée (ID: ' . $request_id . ')']);
+        }
+        
+        // Mettre à jour le statut de la demande
+        $update_result = $this->database->update(
+            'participant_requests',
+            [
+                'status' => $status,
+                'processed_at' => current_time('mysql'),
+                'processed_by' => get_current_user_id()
+            ],
+            ['id' => $request_id]
+        );
+        
+        if ($update_result === false) {
+            error_log('QR Kermesse: Erreur SQL lors de la mise à jour de la demande ' . $request_id . ': ' . $this->database->wpdb->last_error);
+            wp_send_json_error(['message' => 'Erreur SQL lors de la mise à jour: ' . $this->database->wpdb->last_error]);
+        }
+        
+        // ⚠️ CORRECTION CRITIQUE : Mettre à jour le quota du participant si approuvé
+        if ($status === 'approved') {
+            $quota_update_result = $this->database->update(
+                'participants',
+                [
+                    'guest_quota' => $existing_request->new_quota,
+                    'updated_at' => current_time('mysql')
+                ],
+                ['id' => $existing_request->participant_id]
+            );
+            
+            if ($quota_update_result === false) {
+                error_log('QR Kermesse: Erreur SQL lors de la mise à jour du quota participant ' . $existing_request->participant_id . ': ' . $this->database->wpdb->last_error);
+                wp_send_json_error(['message' => 'Erreur lors de la mise à jour du quota: ' . $this->database->wpdb->last_error]);
+            }
+            
+            error_log('QR Kermesse: Quota mis à jour pour participant ' . $existing_request->participant_id . ' : ' . $existing_request->old_quota . ' → ' . $existing_request->new_quota);
+        }
+        
+        // Charger les classes email
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
+        $email_handler = QR_Kermesse_Email::get_instance();
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email-template.php';
+        $email_template = new QR_Kermesse_Email_Template();
+        
+        // Récupérer les données du participant et de l'événement
+        $participant = $this->database->get_row(
+            "SELECT p.*, e.name as event_name, e.location, e.date_start, e.date_end 
+             FROM " . $this->database->get_table_name('participants') . " p 
+             JOIN " . $this->database->get_table_name('events') . " e ON p.event_id = e.id 
+             WHERE p.id = %d",
+            [$existing_request->participant_id]
+        );
+        
+        if (!$participant) {
+            wp_send_json_error(['message' => 'Participant introuvable pour la demande ' . $request_id]);
+        }
+        
+        $email_sent = false;
+        $email_error = '';
+        
+        // ⚠️ CORRECTION PROTECTION - Nettoyer les verrous expirés et acquérir le verrou ⚠️
+        $this->clean_expired_locks();
+        if (!$this->acquire_email_lock($existing_request->participant_id, 'quota')) {
+            wp_send_json_error(['message' => 'Un email est déjà en cours d\'envoi pour ce participant. Veuillez patienter.']);
+        }
+        
+        // ⚠️ CORRECTION RATE LIMITING - Vérifier la fréquence d'envoi ⚠️
+        $quota_type = ($status === 'approved') ? 'quota_approved' : 'quota_refused';
+        if (!$this->can_send_email($existing_request->participant_id, $quota_type)) {
+            $this->release_email_lock($existing_request->participant_id, 'quota');
+            wp_send_json_error(['message' => 'Un email de ce type a déjà été envoyé récemment à ce participant.']);
+        }
+        
+        try {
+            if ($participant && is_email($participant->email)) {
+                // ⚠️ CORRECTION UNIFICATION - Utiliser le même système que ajax_send_participant_email ⚠️
+                
+                // Choisir le template selon le statut
+                $tpl_type = ($status === 'approved') ? 'quota_approved' : 'quota_refused';
+            $tpl = $email_template->get_by_event_type($participant->event_id, $tpl_type);
+            
+            // Templates par défaut si non définis
+            $default_templates = [
+                'quota_approved' => "Bonjour {{prenom}},<br><br>Votre demande de quota a été <b>approuvée</b> pour l'événement {{evenement}} le {{date}}.<br>QR code :<br>{{qr_image}}<br><br>Merci !",
+                'quota_refused' => "Bonjour {{prenom}},<br><br>Votre demande de quota a été <b>refusée</b> pour l'événement {{evenement}} le {{date}}.<br>Pour toute question, contactez-nous.<br><br>Merci !"
+            ];
+            
+            $tpl_body = $tpl ? $tpl->body : $default_templates[$tpl_type];
+            $tpl_subject = $tpl ? $tpl->subject : (($status === 'approved') ? 'Quota approuvé' : 'Quota refusé');
+            
+            // Utiliser la même classe email que ajax_send_participant_email
+            require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
+            $email_handler = QR_Kermesse_Email::get_instance();
+            
+            // Générer le QR code image avec la même méthode
+            $qr_image = $email_handler->generate_qr_code_image($participant->qr_code);
+            
+            // Générer le lien de modification avec la même méthode
+            $modification_link = home_url("/qr-modify?token=" . $email_handler->generate_modification_token($participant->id));
+            
+            // Utiliser process_email_variables pour la cohérence
+            $body = $email_handler->process_email_variables($tpl_body, $participant, $qr_image, $modification_link);
+            $subject = $email_handler->process_email_variables($tpl_subject, $participant, $qr_image, $modification_link);
+            
+            // Utiliser la méthode send_email unifiée
+            $result = $email_handler->send_email($participant->email, $subject, $body);
+            $email_sent = $result['success'];
+            $email_error = $email_sent ? '' : ($result['error'] ?? 'Erreur inconnue');
+            
+            // Log dans la table email_logs
+            $this->database->insert('email_logs', [
+                'participant_id' => $participant->id,
+                'event_id' => $participant->event_id,
+                'type' => $tpl_type,
+                'status' => $email_sent ? 'sent' : 'error',
+                'sent_at' => current_time('mysql'),
+                'error_message' => $email_error
+            ]);
+            
+            error_log('QR Kermesse: Email ' . ($email_sent ? 'envoyé' : 'échoué') . ' pour la demande ' . $request_id . ' vers ' . $participant->email . ($email_error ? ' - Erreur: ' . $email_error : ''));
+            } else {
+                $email_error = 'Participant ou email invalide';
+                error_log('QR Kermesse: Participant introuvable ou email invalide pour la demande ' . $request_id);
+            }
+        } finally {
+            // ⚠️ CORRECTION PROTECTION - Libérer le verrou ⚠️
+            $this->release_email_lock($existing_request->participant_id, 'quota');
+        }
+        
+        // Retourner la réponse de succès avec détails
+        wp_send_json_success([
+            'message' => 'Demande ' . $status . ' avec succès',
+            'request_id' => $request_id,
+            'status' => $status,
+            'email_sent' => $email_sent,
+            'email_error' => $email_error,
+            'participant_email' => $participant ? $participant->email : 'N/A'
+        ]);
+    }
+    
+    /**
+     * ⚠️ SYSTÈME DE PROTECTION - Rate limiting pour emails ⚠️
+     * 
+     * Empêche l'envoi trop fréquent d'emails au même participant.
+     * Limite : 1 email par type par participant par minute.
+     * 
+     * ⚠️ NE PAS MODIFIER - PROTECTION CRITIQUE ⚠️
+     */
+    private function can_send_email($participant_id, $email_type = 'welcome') {
+        // Vérifier la dernière tentative d'envoi
+        $last_attempt = $this->database->get_var(
+            "SELECT MAX(sent_at) FROM {$this->database->get_table_name('email_logs')} 
+             WHERE participant_id = %d AND type = %s AND sent_at > %s",
+            [$participant_id, $email_type, date('Y-m-d H:i:s', strtotime('-1 minute'))]
+        );
+        
+        return empty($last_attempt); // Autoriser si aucun email envoyé dans la dernière minute
+    }
+    
+    /**
+     * ⚠️ SYSTÈME DE PROTECTION - Verrouillage anti-conflit ⚠️
+     * 
+     * Empêche l'envoi simultané d'emails pour le même participant.
+     * Chaque participant/action a un verrou unique pendant 30 secondes max.
+     * 
+     * ⚠️ NE PAS MODIFIER - PROTECTION CRITIQUE ⚠️
+     */
+    private function acquire_email_lock($participant_id, $action = 'email') {
+        $lock_key = $participant_id . '_' . $action;
+        if (isset(self::$email_lock[$lock_key])) {
+            return false; // Verrou déjà acquis
+        }
+        self::$email_lock[$lock_key] = time();
+        return true;
+    }
+    
+    /**
+     * ⚠️ SYSTÈME DE PROTECTION - Libération de verrou ⚠️
+     * 
+     * Libère le verrou d'un participant après envoi d'email.
+     * OBLIGATOIRE après chaque acquire_email_lock().
+     * 
+     * ⚠️ NE PAS MODIFIER - PROTECTION CRITIQUE ⚠️
+     */
+    private function release_email_lock($participant_id, $action = 'email') {
+        $lock_key = $participant_id . '_' . $action;
+        unset(self::$email_lock[$lock_key]);
+    }
+    
+    /**
+     * ⚠️ SYSTÈME DE PROTECTION - Nettoyage automatique des verrous ⚠️
+     * 
+     * Nettoie automatiquement les verrous expirés (> 30 secondes).
+     * Évite les blocages permanents en cas d'erreur.
+     * 
+     * ⚠️ NE PAS MODIFIER - PROTECTION CRITIQUE ⚠️
+     */
+    private function clean_expired_locks() {
+        $current_time = time();
+        foreach (self::$email_lock as $key => $lock_time) {
+            if (($current_time - $lock_time) > 30) {
+                unset(self::$email_lock[$key]);
+            }
+        }
+    }
+    
+    /**
+     * Export PDF des participants sélectionnés
+     */
+    public function ajax_export_pdf() {
+        // Vérification de sécurité avec nonce WordPress standard
+        if (!isset($_POST['nonce']) || !wp_verify_nonce($_POST['nonce'], 'qr_kermesse_admin')) {
+            wp_send_json_error(['message' => __('Erreur de sécurité : vérification du nonce échouée.', 'qr-kermesse')]);
+        }
+
+        // Vérifier les permissions
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => __('Permissions insuffisantes pour exporter les participants.', 'qr-kermesse')]);
+        }
+
+        // Récupérer les IDs des participants
+        $participant_ids = isset($_POST['participant_ids']) ? 
+            json_decode(stripslashes($_POST['participant_ids']), true) : [];
+
+        if (empty($participant_ids) || !is_array($participant_ids)) {
+            wp_send_json_error(['message' => __('Aucun participant sélectionné pour l’export.', 'qr-kermesse')]);
+        }
+
+        // Récupérer les données des participants, triés par nom
+        global $wpdb;
+        $table_name = $wpdb->prefix . 'qr_kermesse_participants';
+
+        $ids_placeholder = implode(',', array_fill(0, count($participant_ids), '%d'));
+        $query = $wpdb->prepare(
+            "SELECT * FROM {$table_name} WHERE id IN ({$ids_placeholder}) ORDER BY name ASC",
+            ...$participant_ids
+        );
+        
+        $participants = $wpdb->get_results($query, OBJECT);
+
+        if (empty($participants)) {
+            wp_send_json_error(['message' => __('Aucun participant trouvé pour l’export.', 'qr-kermesse')]);
+        }
+
+        // Générer le PDF
+        $this->generate_participants_pdf($participants);
+        exit;
+    }
+    
+    /**
+     * Génère un PDF avec les informations des participants et leurs QR codes
+     */
+    private function generate_participants_pdf($participants) {
+        // Charger la classe générateur PDF
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-pdf-generator.php';
+        
+        // Générer le nom du fichier
+        $filename = 'participants_qr_' . date('Y-m-d_H-i-s') . '.pdf';
+        
+        // Utiliser le générateur PDF
+        QR_Kermesse_PDF_Generator::generate_participants_pdf($participants, $filename);
+    }
+}
+
