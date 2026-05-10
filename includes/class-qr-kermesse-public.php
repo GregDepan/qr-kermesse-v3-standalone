@@ -2116,37 +2116,21 @@ class QR_Kermesse_Public {
         // FILTRÉ PAR ÉVÉNEMENT ACTIF pour éviter les doublons
         $like = '%' . $wpdb->esc_like($search) . '%';
         
-        // Étape 1 : Chercher uniquement dans les événements actifs
-        // GROUP BY email pour éviter les doublons
+        // Chercher UNIQUEMENT dans les événements actifs (pas de fallback)
+        // SANS GROUP BY pour afficher TOUS les participants (même email sur événements différents)
         $query = $wpdb->prepare(
-            "SELECT p.id, p.name, p.email, p.qr_code, p.guest_quota, p.event_id, e.name as event_name
+            "SELECT p.id, p.name, p.email, p.qr_code, p.guest_quota, p.event_id, e.name as event_name, e.status as event_status
              FROM $participants_table p
              JOIN $events_table e ON p.event_id = e.id
              WHERE (p.name LIKE %s OR p.email LIKE %s OR p.qr_code LIKE %s)
                AND e.status = 'active'
-               AND e.date_start <= NOW()
-               AND e.date_end >= NOW()
-             GROUP BY p.email
-             ORDER BY e.date_start DESC, p.name ASC
-             LIMIT 10",
+             ORDER BY e.id DESC, p.name ASC
+             LIMIT 20",
             $like, $like, $like
         );
         $results = $wpdb->get_results($query);
         
-        // Étape 2 : Fallback - si aucun résultat actif, chercher dans l'événement le plus récent
-        if (empty($results)) {
-            $query = $wpdb->prepare(
-                "SELECT p.id, p.name, p.email, p.qr_code, p.guest_quota, p.event_id, e.name as event_name
-                 FROM $participants_table p
-                 JOIN $events_table e ON p.event_id = e.id
-                 WHERE (p.name LIKE %s OR p.email LIKE %s OR p.qr_code LIKE %s)
-                 GROUP BY p.email
-                 ORDER BY e.date_start DESC, p.name ASC
-                 LIMIT 10",
-                $like, $like, $like
-            );
-            $results = $wpdb->get_results($query);
-        }
+ // Si aucun événement actif → retourne tableau vide (pas de fallback)
         // Pour chaque participant, calculer le quota utilisé/restant
         $database = QR_Kermesse_Database::get_instance();
         foreach ($results as &$participant) {

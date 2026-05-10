@@ -289,42 +289,21 @@ class QR_Kermesse_Scanner_Public {
             wp_send_json_error('QR code manquant');
         }
         
-        // Rechercher le participant - PRIORITÉ ÉVÉNEMENT ACTIF (ignore event_id si événement actif trouvé)
+        // Rechercher le participant - UNIQUEMENT événement ACTIF (pas de fallback)
         $participant = $this->database->get_row(
             "SELECT p.*, e.name as event_name, e.allow_guests, e.date_start, e.date_end, e.status as event_status
              FROM {$this->database->get_table_name('participants')} p
              JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
              WHERE p.qr_code = %s
                AND e.status = 'active'
-               AND e.date_start <= NOW()
-               AND e.date_end >= NOW()
-             ORDER BY e.date_start DESC
+             ORDER BY e.id DESC
              LIMIT 1",
             [$qr_code]
         );
         
-        // Fallback 1 : Si event_id fourni et pas d'événement actif, utiliser event_id
-        if (!$participant && $event_id) {
-            $participant = $this->database->get_row(
-                "SELECT p.*, e.name as event_name, e.allow_guests 
-                 FROM {$this->database->get_table_name('participants')} p
-                 JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
-                 WHERE p.qr_code = %s AND p.event_id = %d",
-                [$qr_code, $event_id]
-            );
-        }
-        
-        // Fallback 2 : Si toujours rien, prendre l'événement le plus récent
+        // Si aucun événement actif trouvé → erreur
         if (!$participant) {
-            $participant = $this->database->get_row(
-                "SELECT p.*, e.name as event_name, e.allow_guests 
-                 FROM {$this->database->get_table_name('participants')} p
-                 JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
-                 WHERE p.qr_code = %s
-                 ORDER BY e.date_start DESC
-                 LIMIT 1",
-                [$qr_code]
-            );
+            wp_send_json_error('Aucun événement actif trouvé pour ce QR code');
         }
         
         if (!$participant) {
