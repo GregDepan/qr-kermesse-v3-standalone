@@ -44,14 +44,32 @@ class QR_Kermesse_Scanner {
             return ['success' => false, 'message' => 'QR Code requis'];
         }
         
-        // Chercher le participant
+        // Chercher le participant - PRIORITÉ ÉVÉNEMENT ACTIF
         $participant = $this->database->get_row(
-            "SELECT p.*, e.name as event_name, e.allow_guests 
+            "SELECT p.*, e.name as event_name, e.allow_guests, e.date_start, e.date_end, e.status as event_status
              FROM {$this->database->get_table_name('participants')} p
              JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
-             WHERE p.qr_code = %s",
+             WHERE p.qr_code = %s
+               AND e.status = 'active'
+               AND e.date_start <= NOW()
+               AND e.date_end >= NOW()
+             ORDER BY e.date_start DESC
+             LIMIT 1",
             [$qr_code]
         );
+        
+        // Fallback : si aucun événement actif, prendre le plus récent
+        if (!$participant) {
+            $participant = $this->database->get_row(
+                "SELECT p.*, e.name as event_name, e.allow_guests, e.date_start, e.date_end, e.status as event_status
+                 FROM {$this->database->get_table_name('participants')} p
+                 JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
+                 WHERE p.qr_code = %s
+                 ORDER BY e.date_start DESC
+                 LIMIT 1",
+                [$qr_code]
+            );
+        }
         
         if (!$participant) {
             return [
@@ -127,14 +145,32 @@ class QR_Kermesse_Scanner {
         // Valider le nombre d'invités
         $guests_count = max(1, intval($guests_count));
         
-        // Chercher le participant
+        // Chercher le participant - PRIORITÉ ÉVÉNEMENT ACTIF
         $participant = $this->database->get_row(
-            "SELECT p.*, e.name as event_name 
+            "SELECT p.*, e.name as event_name, e.date_start, e.date_end, e.status as event_status
              FROM {$this->database->get_table_name('participants')} p
              JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
-             WHERE p.qr_code = %s",
+             WHERE p.qr_code = %s
+               AND e.status = 'active'
+               AND e.date_start <= NOW()
+               AND e.date_end >= NOW()
+             ORDER BY e.date_start DESC
+             LIMIT 1",
             [$qr_code]
         );
+        
+        // Fallback : si aucun événement actif, prendre le plus récent
+        if (!$participant) {
+            $participant = $this->database->get_row(
+                "SELECT p.*, e.name as event_name
+                 FROM {$this->database->get_table_name('participants')} p
+                 JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
+                 WHERE p.qr_code = %s
+                 ORDER BY e.date_start DESC
+                 LIMIT 1",
+                [$qr_code]
+            );
+        }
         
         if (!$participant) {
             return ['success' => false, 'message' => '❌ Participant introuvable'];
