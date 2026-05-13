@@ -1,29 +1,14 @@
 <?php
 /**
- * Template pour les demandes de quota d'invités
+ * Template pour les demandes de quota d'invités - Style Sneat Moderne
  * 
- * ⚠️ ATTENTION - CODE VALIDÉ ET FONCTIONNEL ⚠️
- * Ce fichier a été validé le 23/06/2025 et fonctionne correctement.
- * NE PAS MODIFIER sans accord préalable avec l'utilisateur.
- * 
- * Fonctionnalités implémentées :
- * - Interface complète de gestion des demandes de quota
- * - AJAX fonctionnel pour approbation/rejet
- * - Intégration avec le système de templates d'emails
- * - Filtres et actions en masse
- * - Modales de confirmation
- * 
- * @version 1.0 - Stable
- * @last_validated 2025-06-23
- * @ajax_handler ajax_approve_request - VALIDÉ ET FONCTIONNEL
+ * @package QR_Kermesse
+ * @version 3.0.5
  */
 
 if (!defined('ABSPATH')) {
     exit;
 }
-
-// Charger les helpers
-require_once QR_KERMESSE_PATH . 'templates/admin-helpers.php';
 
 // Préparer les données
 $requests = [];
@@ -35,11 +20,6 @@ $stats = [
 ];
 
 if (isset($this) && $this->database) {
-    // Debug : vérifier d'abord s'il y a des demandes dans la table
-    $count_requests = $this->database->get_var("SELECT COUNT(*) FROM {$this->database->get_table_name('participant_requests')}");
-    error_log('QR Kermesse: Nombre total de demandes dans la table: ' . $count_requests);
-    
-    // Récupérer toutes les demandes avec les informations des participants et événements
     $sql = "
         SELECT 
             pr.*,
@@ -56,293 +36,281 @@ if (isset($this) && $this->database) {
         ORDER BY pr.created_at DESC
     ";
     
-    error_log('QR Kermesse: Requête SQL des demandes: ' . $sql);
-    
     $requests = $this->database->get_results($sql);
     
-    error_log('QR Kermesse: Nombre de demandes récupérées: ' . count($requests));
-    
-    // Calculer les statistiques
     foreach ($requests as $request) {
         $stats[$request->status]++;
         $stats['total']++;
     }
 }
-
-qr_kermesse_admin_header('Demandes de quota d\'invités', 'dashicons-groups', [
-    ['url' => admin_url('admin.php?page=qr-kermesse-events'), 'text' => '← Retour aux événements'],
-    ['url' => admin_url('admin.php?page=qr-kermesse-emails'), 'text' => '📧 Configurer les templates d\'emails']
-]);
 ?>
 
-<!-- Information sur les templates d'emails -->
-<div class="notice notice-info">
-    <p><strong>💡 Information :</strong> Les emails d'approbation/rejet utilisent les templates configurés dans 
-    <a href="<?php echo admin_url('admin.php?page=qr-kermesse-emails'); ?>">la gestion des templates d'emails</a>. 
-    Si aucun template personnalisé n'est défini, un message par défaut sera envoyé.</p>
-</div>
-
-<!-- ⚠️ AVERTISSEMENT DÉVELOPPEUR ⚠️ -->
-<div class="notice notice-warning" style="border-left: 4px solid #ffb900;">
-    <p><strong>🔒 Code validé et intégré</strong> - Les fonctions AJAX et templates d'emails sont fonctionnels. 
-    <strong>Ne pas modifier</strong> sans validation préalable.</p>
-</div>
-
-<!-- Statistiques -->
-<div class="qr-kermesse-stats-row">
-    <div class="qr-kermesse-stat-card">
-        <h3>En attente</h3>
-        <div class="stat-number stat-pending"><?php echo $stats['pending']; ?></div>
-    </div>
-    <div class="qr-kermesse-stat-card">
-        <h3>Approuvées</h3>
-        <div class="stat-number stat-approved"><?php echo $stats['approved']; ?></div>
-    </div>
-    <div class="qr-kermesse-stat-card">
-        <h3>Rejetées</h3>
-        <div class="stat-number stat-rejected"><?php echo $stats['rejected']; ?></div>
-    </div>
-    <div class="qr-kermesse-stat-card">
-        <h3>Total</h3>
-        <div class="stat-number"><?php echo $stats['total']; ?></div>
-    </div>
-</div>
-
-<!-- Filtres -->
-<div class="qr-kermesse-card">
-    <div class="qr-kermesse-card-header">
-        <h3>Filtrer les demandes</h3>
-    </div>
-    <div class="qr-filters">
-        <div class="filter-group">
-            <label for="status-filter">Statut :</label>
-            <select id="status-filter">
-                <option value="">Tous</option>
-                <option value="pending">En attente</option>
-                <option value="approved">Approuvées</option>
-                <option value="rejected">Rejetées</option>
-            </select>
+<div class="wrap qr-kermesse-admin">
+    <!-- Header moderne -->
+    <div class="qr-kermesse-dashboard-header">
+        <div class="qr-kermesse-welcome">
+            <h1>
+                <span class="dashicons dashicons-groups"></span>
+                Demandes de quota d'invités
+            </h1>
+            <p class="qr-kermesse-subtitle">Gérez les demandes de modification de quota</p>
         </div>
-        <div class="filter-group">
-            <label for="event-filter">Événement :</label>
-            <select id="event-filter">
-                <option value="">Tous les événements</option>
-                <?php 
-                $events = [];
-                foreach ($requests as $request) {
-                    if (!isset($events[$request->event_id])) {
-                        $events[$request->event_id] = $request->event_name;
-                        echo '<option value="' . $request->event_id . '">' . esc_html($request->event_name) . '</option>';
+        <div class="qr-kermesse-quick-actions">
+            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events'); ?>" class="qr-kermesse-button secondary">
+                ← Retour aux événements
+            </a>
+            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-emails'); ?>" class="qr-kermesse-button secondary">
+                📧 Configurer emails
+            </a>
+        </div>
+    </div>
+
+    <!-- Info templates emails -->
+    <div class="qr-kermesse-alert info" style="margin-bottom: 1.5rem;">
+        <strong>💡 Information :</strong> Les emails d'approbation/rejet utilisent les templates configurés dans 
+        <a href="<?php echo admin_url('admin.php?page=qr-kermesse-emails'); ?>" style="color: var(--qr-info); text-decoration: underline;">la gestion des templates d'emails</a>. 
+        Si aucun template personnalisé n'est défini, un message par défaut sera envoyé.
+    </div>
+
+    <!-- Statistiques en grille -->
+    <div class="qr-kermesse-stats-cards qr-kermesse-grid cols-4" style="margin-bottom: 1.5rem;">
+        <div class="qr-kermesse-stat-item">
+            <div class="qr-kermesse-stat-number" style="color: var(--qr-warning);"><?php echo $stats['pending']; ?></div>
+            <div class="qr-kermesse-stat-label">En attente</div>
+        </div>
+        <div class="qr-kermesse-stat-item">
+            <div class="qr-kermesse-stat-number" style="color: var(--qr-success);"><?php echo $stats['approved']; ?></div>
+            <div class="qr-kermesse-stat-label">Approuvées</div>
+        </div>
+        <div class="qr-kermesse-stat-item">
+            <div class="qr-kermesse-stat-number" style="color: var(--qr-error);"><?php echo $stats['rejected']; ?></div>
+            <div class="qr-kermesse-stat-label">Rejetées</div>
+        </div>
+        <div class="qr-kermesse-stat-item">
+            <div class="qr-kermesse-stat-number" style="color: var(--qr-primary);"><?php echo $stats['total']; ?></div>
+            <div class="qr-kermesse-stat-label">Total</div>
+        </div>
+    </div>
+
+    <!-- Filtres -->
+    <div class="qr-kermesse-card" style="margin-bottom: 1.5rem;">
+        <h3 style="margin-bottom: 1rem; font-size: 1rem; color: var(--qr-heading);">Filtrer les demandes</h3>
+        <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 200px;">
+                <label style="display: block; margin-bottom: 0.375rem; font-weight: 500; font-size: 0.875rem; color: var(--qr-heading);">Statut :</label>
+                <select id="status-filter" style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--qr-border); border-radius: var(--qr-radius); font-size: 0.9375rem; background: var(--qr-bg-white);">
+                    <option value="">Tous</option>
+                    <option value="pending">En attente</option>
+                    <option value="approved">Approuvées</option>
+                    <option value="rejected">Rejetées</option>
+                </select>
+            </div>
+            <div style="flex: 1; min-width: 200px;">
+                <label style="display: block; margin-bottom: 0.375rem; font-weight: 500; font-size: 0.875rem; color: var(--qr-heading);">Événement :</label>
+                <select id="event-filter" style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--qr-border); border-radius: var(--qr-radius); font-size: 0.9375rem; background: var(--qr-bg-white);">
+                    <option value="">Tous les événements</option>
+                    <?php 
+                    $events = [];
+                    foreach ($requests as $request) {
+                        if (!isset($events[$request->event_id])) {
+                            $events[$request->event_id] = $request->event_name;
+                            echo '<option value="' . $request->event_id . '">' . esc_html($request->event_name) . '</option>';
+                        }
                     }
-                }
-                ?>
-            </select>
-        </div>
-        <div class="filter-group">
-            <input type="text" id="search-filter" placeholder="Rechercher un participant...">
-        </div>
-        <div class="filter-group">
-            <button id="clear-filters" class="qr-btn qr-btn-secondary">Effacer</button>
+                    ?>
+                </select>
+            </div>
+            <div style="flex: 1; min-width: 200px;">
+                <label style="display: block; margin-bottom: 0.375rem; font-weight: 500; font-size: 0.875rem; color: var(--qr-heading);">Recherche :</label>
+                <input type="text" id="search-filter" placeholder="Participant..." style="width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--qr-border); border-radius: var(--qr-radius); font-size: 0.9375rem;">
+            </div>
+            <div style="align-self: flex-end;">
+                <button id="clear-filters" class="qr-kermesse-button secondary" style="height: 38px;">Effacer</button>
+            </div>
         </div>
     </div>
-</div>
 
-<!-- Liste des demandes -->
-<div class="qr-kermesse-card">
-    <div class="qr-kermesse-card-header">
-        <h3>Liste des demandes</h3>
-        <div class="qr-bulk-actions">
-            <select id="bulk-action">
-                <option value="">Actions en masse</option>
-                <option value="approve">Approuver</option>
-                <option value="reject">Rejeter</option>
-                <option value="delete">Supprimer</option> <!-- Ajout suppression -->
-            </select>
-            <button id="apply-bulk" class="qr-btn qr-btn-secondary">Appliquer</button>
+    <!-- Liste des demandes -->
+    <div class="qr-kermesse-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--qr-border);">
+            <h3 style="margin: 0; font-size: 1rem; color: var(--qr-heading);">Liste des demandes</h3>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                <select id="bulk-action" style="padding: 0.5rem 0.75rem; border: 1px solid var(--qr-border); border-radius: var(--qr-radius); font-size: 0.875rem; background: var(--qr-bg-white);">
+                    <option value="">Actions en masse</option>
+                    <option value="approve">Approuver</option>
+                    <option value="reject">Rejeter</option>
+                    <option value="delete">Supprimer</option>
+                </select>
+                <button id="apply-bulk" class="qr-kermesse-button secondary" style="font-size: 0.8125rem; padding: 0.375rem 0.75rem;">Appliquer</button>
+            </div>
         </div>
-    </div>
-    
-    <?php if (empty($requests)): ?>
-        <div class="qr-empty-state">
-            <span class="dashicons dashicons-admin-users"></span>
-            <h3>Aucune demande</h3>
-            <p>Aucune demande de modification de quota n'a été soumise pour le moment.</p>
-        </div>
-    <?php else: ?>
-        <div class="qr-table-container">
-            <table class="qr-table" id="requests-table">
-                <thead>
-                    <tr>
-                        <th><input type="checkbox" id="select-all-requests"></th>
-                        <th>Participant</th>
-                        <th>Événement</th>
-                        <th>Quota actuel</th>
-                        <th>Nouveau quota</th>
-                        <th>Raison</th>
-                        <th>Date demande</th>
-                        <th>Statut</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($requests as $request): ?>
-                    <tr class="request-row" 
-                        data-status="<?php echo esc_attr($request->status); ?>"
-                        data-event-id="<?php echo esc_attr($request->event_id); ?>"
-                        data-participant="<?php echo esc_attr(strtolower($request->participant_name . ' ' . $request->participant_email)); ?>">
-                        
-                        <td>
-                            <input type="checkbox" class="request-checkbox" value="<?php echo $request->id; ?>"
-                                   <?php echo ($request->status !== 'pending') ? 'disabled' : ''; ?>>
-                        </td>
-                        
-                        <td>
-                            <div class="participant-info">
-                                <strong><?php echo esc_html($request->participant_name); ?></strong>
-                                <small><?php echo esc_html($request->participant_email); ?></small>
-                            </div>
-                        </td>
-                        
-                        <td>
-                            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $request->event_id); ?>">
-                                <?php echo esc_html($request->event_name); ?>
-                            </a>
-                        </td>
-                        
-                        <td class="text-center">
-                            <span class="quota-badge"><?php echo $request->old_quota; ?></span>
-                        </td>
-                        
-                        <td class="text-center">
-                            <span class="quota-badge quota-new"><?php echo $request->new_quota; ?></span>
-                            <?php 
-                            $diff = $request->new_quota - $request->old_quota;
-                            if ($diff > 0): ?>
-                                <small class="quota-diff positive">+<?php echo $diff; ?></small>
-                            <?php elseif ($diff < 0): ?>
-                                <small class="quota-diff negative"><?php echo $diff; ?></small>
-                            <?php endif; ?>
-                        </td>
-                        
-                        <td>
-                            <div class="reason-text" title="<?php echo esc_attr($request->reason); ?>">
-                                <?php echo esc_html(wp_trim_words($request->reason, 10)); ?>
-                            </div>
-                        </td>
-                        
-                        <td>
-                            <time datetime="<?php echo $request->created_at; ?>">
-                                <?php echo date('d/m/Y H:i', strtotime($request->created_at)); ?>
-                            </time>
-                        </td>
-                        
-                        <td>
-                            <span class="status-badge status-<?php echo esc_attr($request->status); ?>">
-                                <?php 
-                                switch($request->status) {
-                                    case 'pending': echo 'En attente'; break;
-                                    case 'approved': echo 'Approuvée'; break;
-                                    case 'rejected': echo 'Rejetée'; break;
-                                    default: echo ucfirst($request->status);
-                                }
-                                ?>
-                            </span>
+        
+        <?php if (empty($requests)): ?>
+            <div class="qr-kermesse-empty-state" style="text-align: center; padding: 3rem 2rem;">
+                <span class="dashicons dashicons-admin-users" style="font-size: 48px; color: var(--qr-text-light); margin-bottom: 1rem; display: block;"></span>
+                <h3 style="margin-bottom: 0.5rem; color: var(--qr-heading);">Aucune demande</h3>
+                <p style="color: var(--qr-text);">Aucune demande de modification de quota n'a été soumise pour le moment.</p>
+            </div>
+        <?php else: ?>
+            <div class="qr-table-container" style="overflow-x: auto;">
+                <table class="qr-kermesse-table" id="requests-table">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="select-all-requests"></th>
+                            <th>Participant</th>
+                            <th>Événement</th>
+                            <th>Quota actuel</th>
+                            <th>Nouveau quota</th>
+                            <th>Raison</th>
+                            <th>Date demande</th>
+                            <th>Statut</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($requests as $request): ?>
+                        <tr class="request-row" 
+                            data-status="<?php echo esc_attr($request->status); ?>"
+                            data-event-id="<?php echo esc_attr($request->event_id); ?>"
+                            data-participant="<?php echo esc_attr(strtolower($request->participant_name . ' ' . $request->participant_email)); ?>">
                             
-                            <?php if ($request->processed_at && $request->processed_by_name): ?>
-                                <small class="processed-info">
-                                    Par <?php echo esc_html($request->processed_by_name); ?><br>
-                                    le <?php echo date('d/m/Y H:i', strtotime($request->processed_at)); ?>
-                                </small>
-                            <?php endif; ?>
-                        </td>
-                        
-                        <td class="actions">
-                            <?php if ($request->status === 'pending'): ?>
-                                <button class="qr-btn-icon qr-btn-success approve-request" 
-                                        data-request-id="<?php echo $request->id; ?>"
-                                        title="Approuver">
-                                    <span class="dashicons dashicons-yes"></span>
+                            <td>
+                                <input type="checkbox" class="request-checkbox" value="<?php echo $request->id; ?>"
+                                       <?php echo ($request->status !== 'pending') ? 'disabled' : ''; ?>>
+                            </td>
+                            
+                            <td>
+                                <div class="participant-info">
+                                    <strong><?php echo esc_html($request->participant_name); ?></strong>
+                                    <small style="color: var(--qr-text-light); font-size: 0.8125rem; display: block; margin-top: 0.25rem;"><?php echo esc_html($request->participant_email); ?></small>
+                                </div>
+                            </td>
+                            
+                            <td>
+                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $request->event_id); ?>" style="color: var(--qr-primary); text-decoration: none;">
+                                    <?php echo esc_html($request->event_name); ?>
+                                </a>
+                            </td>
+                            
+                            <td style="text-align: center;">
+                                <span class="qr-kermesse-badge" style="background: var(--qr-bg-light); color: var(--qr-text);"><?php echo $request->old_quota; ?></span>
+                            </td>
+                            
+                            <td style="text-align: center;">
+                                <span class="qr-kermesse-badge" style="background: var(--qr-primary-light); color: var(--qr-primary); font-weight: 600;"><?php echo $request->new_quota; ?></span>
+                                <?php 
+                                $diff = $request->new_quota - $request->old_quota;
+                                if ($diff > 0): ?>
+                                    <small style="display: block; color: var(--qr-success); font-size: 0.75rem; margin-top: 0.25rem;">+<?php echo $diff; ?></small>
+                                <?php elseif ($diff < 0): ?>
+                                    <small style="display: block; color: var(--qr-error); font-size: 0.75rem; margin-top: 0.25rem;"><?php echo $diff; ?></small>
+                                <?php endif; ?>
+                            </td>
+                            
+                            <td>
+                                <div class="reason-text" title="<?php echo esc_attr($request->reason); ?>" style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--qr-text); font-size: 0.875rem;">
+                                    <?php echo esc_html(wp_trim_words($request->reason, 10)); ?>
+                                </div>
+                            </td>
+                            
+                            <td>
+                                <time datetime="<?php echo $request->created_at; ?>" style="color: var(--qr-text-light); font-size: 0.875rem;">
+                                    <?php echo date('d/m/Y H:i', strtotime($request->created_at)); ?>
+                                </time>
+                            </td>
+                            
+                            <td>
+                                <span class="qr-kermesse-status-badge status-<?php echo esc_attr($request->status); ?>">
+                                    <?php 
+                                    switch($request->status) {
+                                        case 'pending': echo 'En attente'; break;
+                                        case 'approved': echo 'Approuvée'; break;
+                                        case 'rejected': echo 'Rejetée'; break;
+                                        default: echo ucfirst($request->status);
+                                    }
+                                    ?>
+                                </span>
+                                
+                                <?php if ($request->processed_at && $request->processed_by_name): ?>
+                                    <small style="display: block; color: var(--qr-text-light); font-size: 0.75rem; margin-top: 0.375rem;">
+                                        Par <?php echo esc_html($request->processed_by_name); ?><br>
+                                        <?php echo date('d/m/Y H:i', strtotime($request->processed_at)); ?>
+                                    </small>
+                                <?php endif; ?>
+                            </td>
+                            
+                            <td class="actions" style="display: flex; gap: 0.25rem;">
+                                <?php if ($request->status === 'pending'): ?>
+                                    <button class="qr-kermesse-button icon secondary" style="padding: 0.375rem; color: var(--qr-success);" 
+                                            onclick="confirmAction('approve', [<?php echo $request->id; ?>], 'Approuver cette demande ?')"
+                                            title="Approuver">
+                                        <span class="dashicons dashicons-yes"></span>
+                                    </button>
+                                    <button class="qr-kermesse-button icon secondary" style="padding: 0.375rem; color: var(--qr-error);" 
+                                            onclick="confirmAction('reject', [<?php echo $request->id; ?>], 'Rejeter cette demande ?')"
+                                            title="Rejeter">
+                                        <span class="dashicons dashicons-no"></span>
+                                    </button>
+                                <?php endif; ?>
+                                <button class="qr-kermesse-button icon secondary" style="padding: 0.375rem;" 
+                                        onclick="loadRequestDetails(<?php echo $request->id; ?>)"
+                                        title="Voir détails">
+                                    <span class="dashicons dashicons-visibility"></span>
                                 </button>
-                                <button class="qr-btn-icon qr-btn-danger reject-request" 
-                                        data-request-id="<?php echo $request->id; ?>"
-                                        title="Rejeter">
-                                    <span class="dashicons dashicons-no"></span>
+                                <button class="qr-kermesse-button icon danger" style="padding: 0.375rem;" 
+                                        onclick="confirmAction('delete', [<?php echo $request->id; ?>], 'Supprimer cette demande ?')"
+                                        title="Supprimer">
+                                    <span class="dashicons dashicons-trash"></span>
                                 </button>
-                            <?php endif; ?>
-                            <button class="qr-btn-icon view-details" 
-                                    data-request-id="<?php echo $request->id; ?>"
-                                    title="Voir les détails">
-                                <span class="dashicons dashicons-visibility"></span>
-                            </button>
-                            <button class="qr-btn-icon qr-btn-danger delete-request" 
-                                    data-request-id="<?php echo $request->id; ?>"
-                                    title="Supprimer">
-                                <span class="dashicons dashicons-trash"></span>
-                            </button>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    <?php endif; ?>
-</div>
-
-<!-- Modal de détails de demande -->
-<div id="request-details-modal" class="qr-modal" style="display: none;">
-    <div class="qr-modal-content qr-modal-large">
-        <div class="qr-modal-header">
-            <h3>Détails de la demande</h3>
-            <button class="qr-modal-close">&times;</button>
-        </div>
-        <div class="qr-modal-body" id="request-details-content">
-            <!-- Contenu chargé dynamiquement -->
-        </div>
-        <div class="qr-modal-footer">
-            <button type="button" class="qr-btn qr-btn-secondary" onclick="closeModal('request-details-modal')">
-                Fermer
-            </button>
-        </div>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 
 <!-- Modal de confirmation -->
-<div id="confirm-action-modal" class="qr-modal" style="display: none;">
-    <div class="qr-modal-content">
-        <div class="qr-modal-header">
-            <h3 id="confirm-title">Confirmer l'action</h3>
-            <button class="qr-modal-close">&times;</button>
+<div id="confirm-action-modal" class="qr-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999999; display: none; justify-content: center; align-items: center;">
+    <div style="background: var(--qr-bg-white); border-radius: var(--qr-radius-lg); width: 100%; max-width: 450px; box-shadow: var(--qr-shadow-lg); overflow: hidden;">
+        <div style="background: var(--qr-primary); color: #ffffff; padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+            <h3 id="confirm-title" style="margin: 0; font-size: 1.125rem; font-weight: 500; color: #ffffff;">Confirmer l'action</h3>
+            <button onclick="closeModal('confirm-action-modal')" style="background: rgba(255,255,255,0.2); border: none; color: #ffffff; font-size: 22px; font-weight: bold; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;">&times;</button>
         </div>
-        <div class="qr-modal-body">
-            <p id="confirm-message">Êtes-vous sûr de vouloir effectuer cette action ?</p>
+        <div style="padding: 1.5rem;">
+            <p id="confirm-message" style="margin: 0; color: var(--qr-text); font-size: 0.9375rem; line-height: 1.5;">Êtes-vous sûr de vouloir effectuer cette action ?</p>
         </div>
-        <div class="qr-modal-footer">
-            <button type="button" class="qr-btn qr-btn-secondary" onclick="closeModal('confirm-action-modal')">
-                Annuler
-            </button>
-            <button type="button" id="confirm-action-btn" class="qr-btn qr-btn-primary">
-                Confirmer
-            </button>
+        <div style="background: var(--qr-bg-light); padding: 1rem 1.5rem; display: flex; gap: 0.75rem; justify-content: flex-end; border-top: 1px solid var(--qr-border);">
+            <button type="button" onclick="closeModal('confirm-action-modal')" class="qr-kermesse-button secondary">Annuler</button>
+            <button type="button" id="confirm-action-btn" class="qr-kermesse-button primary">Confirmer</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de détails -->
+<div id="request-details-modal" class="qr-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 999999; display: none; justify-content: center; align-items: center;">
+    <div style="background: var(--qr-bg-white); border-radius: var(--qr-radius-lg); width: 100%; max-width: 600px; box-shadow: var(--qr-shadow-lg); overflow: hidden;">
+        <div style="background: var(--qr-primary); color: #ffffff; padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 1.125rem; font-weight: 500; color: #ffffff;">Détails de la demande</h3>
+            <button onclick="closeModal('request-details-modal')" style="background: rgba(255,255,255,0.2); border: none; color: #ffffff; font-size: 22px; font-weight: bold; width: 32px; height: 32px; border-radius: 50%; cursor: pointer;">&times;</button>
+        </div>
+        <div id="request-details-content" style="padding: 1.5rem; max-height: 400px; overflow-y: auto;">
+            <p style="color: var(--qr-text);">Chargement...</p>
+        </div>
+        <div style="background: var(--qr-bg-light); padding: 1rem 1.5rem; display: flex; gap: 0.75rem; justify-content: flex-end; border-top: 1px solid var(--qr-border);">
+            <button type="button" onclick="closeModal('request-details-modal')" class="qr-kermesse-button secondary">Fermer</button>
         </div>
     </div>
 </div>
 
 <script>
-/*
- * ⚠️ CODE JAVASCRIPT VALIDÉ - NE PAS MODIFIER ⚠️
- * Fonctions AJAX pour approbation/rejet des demandes de quota
- * Validé le 23/06/2025 - Fonctionne avec ajax_approve_request
- * Intégré avec le système de templates d'emails existant
- */
 jQuery(document).ready(function($) {
-    
-    // Configuration AJAX
     const ajaxUrl = ajaxurl || '<?php echo esc_url(admin_url('admin-ajax.php')); ?>';
     const nonce = '<?php echo wp_create_nonce('qr_kermesse_admin'); ?>';
     
-    console.log('QR Kermesse: Configuration AJAX:', { ajaxUrl, nonce });
-    
-    // Gestion des filtres
+    // Filtres
     $('#status-filter, #event-filter').on('change', applyFilters);
     $('#search-filter').on('input', applyFilters);
     $('#clear-filters').on('click', clearFilters);
@@ -350,27 +318,6 @@ jQuery(document).ready(function($) {
     // Sélection multiple
     $('#select-all-requests').on('change', function() {
         $('.request-checkbox:not(:disabled)').prop('checked', $(this).is(':checked'));
-    });
-    
-    // Actions individuelles
-    $('.approve-request').on('click', function(e) {
-        e.preventDefault();
-        const requestId = $(this).data('request-id');
-        console.log('QR Kermesse: Clic approuver, ID:', requestId);
-        confirmAction('approve', [requestId], 'Approuver cette demande ?');
-    });
-    $('.reject-request').on('click', function(e) {
-        e.preventDefault();
-        const requestId = $(this).data('request-id');
-        console.log('QR Kermesse: Clic rejeter, ID:', requestId);
-        confirmAction('reject', [requestId], 'Rejeter cette demande ?');
-    });
-    // Suppression individuelle
-    $('.delete-request').on('click', function(e) {
-        e.preventDefault();
-        const requestId = $(this).data('request-id');
-        console.log('QR Kermesse: Clic supprimer, ID:', requestId);
-        confirmAction('delete', [requestId], 'Supprimer cette demande ? Cette action est irréversible.');
     });
     
     // Actions en masse
@@ -391,31 +338,7 @@ jQuery(document).ready(function($) {
         confirmAction(action, selectedIds, `${actionText.charAt(0).toUpperCase() + actionText.slice(1)} ${selectedIds.length} demande(s) ?`);
     });
     
-    // Voir les détails
-    $('.view-details').on('click', function() {
-        const requestId = $(this).data('request-id');
-        loadRequestDetails(requestId);
-    });
-    
-    // Fonctions modales si elles n'existent pas déjà
-    if (typeof window.openModal !== 'function') {
-        window.openModal = function(modalId) {
-            console.log('QR Kermesse: openModal appelée pour:', modalId);
-            $('#' + modalId).show();
-        };
-    }
-    
-    if (typeof window.closeModal !== 'function') {
-        window.closeModal = function(modalId) {
-            console.log('QR Kermesse: closeModal appelée pour:', modalId);
-            const $modal = $('#' + modalId);
-            $modal.hide();
-            $modal.css('display', 'none');
-            $modal.fadeOut();
-        };
-    }
-
-    // Fonction pour appliquer les filtres
+    // Appliquer les filtres
     function applyFilters() {
         const statusFilter = $('#status-filter').val();
         const eventFilter = $('#event-filter').val();
@@ -425,260 +348,134 @@ jQuery(document).ready(function($) {
             const $row = $(this);
             let show = true;
             
-            // Filtre par statut
-            if (statusFilter && $row.data('status') !== statusFilter) {
-                show = false;
-            }
-            
-            // Filtre par événement
-            if (eventFilter && $row.data('event-id') != eventFilter) {
-                show = false;
-            }
-            
-            // Filtre par recherche
-            if (searchFilter && $row.data('participant').indexOf(searchFilter) === -1) {
-                show = false;
-            }
+            if (statusFilter && $row.data('status') !== statusFilter) show = false;
+            if (eventFilter && $row.data('event-id') != eventFilter) show = false;
+            if (searchFilter && $row.data('participant').indexOf(searchFilter) === -1) show = false;
             
             $row.toggle(show);
         });
     }
     
-    // Fonction pour effacer les filtres
+    // Effacer filtres
     function clearFilters() {
         $('#status-filter, #event-filter').val('');
         $('#search-filter').val('');
         $('.request-row').show();
     }
     
-    // Fonction pour confirmer une action
+    // Confirmer action
     function confirmAction(action, requestIds, message) {
-        console.log('QR Kermesse: confirmAction appelée', { action, requestIds, message });
-        
-        $('#confirm-title').text(action === 'approve' ? 'Approuver les demandes' : 'Rejeter les demandes');
+        $('#confirm-title').text(action === 'approve' ? 'Approuver les demandes' : (action === 'reject' ? 'Rejeter les demandes' : 'Supprimer les demandes'));
         $('#confirm-message').text(message);
         
         $('#confirm-action-btn').off('click').on('click', function() {
-            console.log('QR Kermesse: Confirmation validée, appel processRequests...');
             closeModal('confirm-action-modal');
             processRequests(action, requestIds);
         });
         
-        console.log('QR Kermesse: Affichage modal de confirmation...');
-        // Essayer plusieurs méthodes pour afficher le modal
-        const $modal = $('#confirm-action-modal');
-        console.log('QR Kermesse: Modal trouvé:', $modal.length > 0);
-        
-        // Forcer l'affichage et l'opacité
-        $modal.css({
-            'display': 'flex',
-            'opacity': '1',
-            'visibility': 'visible',
-            'z-index': '99999'
-        });
-        $modal.show();
-        
-        // S'assurer que le modal est visible
-        setTimeout(() => {
-            console.log('QR Kermesse: État du modal après 100ms:', {
-                display: $modal.css('display'),
-                visible: $modal.is(':visible'),
-                opacity: $modal.css('opacity'),
-                zIndex: $modal.css('z-index')
-            });
-        }, 100);
+        $('#confirm-action-modal').css('display', 'flex');
     }
     
-    // Fonction pour traiter les demandes
-    // ⚠️ FONCTION CRITIQUE - VALIDÉE ET FONCTIONNELLE ⚠️
-    // Utilise ajax_approve_request avec les bons paramètres
+    // Traiter les demandes
     function processRequests(action, requestIds) {
-        console.log('QR Kermesse: processRequests appelée', { action, requestIds });
-        const ajaxUrl = (typeof qr_kermesse_admin !== 'undefined') ? qr_kermesse_admin.ajaxurl : window.location.protocol + '//' + window.location.host + '/wp-admin/admin-ajax.php';
-        const nonce = (typeof qr_kermesse_admin !== 'undefined') ? qr_kermesse_admin.nonce : '';
-        $('.approve-request, .reject-request, .delete-request, #apply-bulk').prop('disabled', true);
+        $('.request-checkbox, #apply-bulk').prop('disabled', true);
         let processed = 0;
         const total = requestIds.length;
+        
         requestIds.forEach(function(requestId) {
-            console.log('QR Kermesse: Envoi requête AJAX pour ID:', requestId);
-            let ajaxAction = 'qr_kermesse_approve_request';
             let data = {
-                action: ajaxAction,
+                action: 'qr_kermesse_approve_request',
                 request_id: requestId,
                 nonce: nonce
             };
+            
             if (action === 'approve' || action === 'reject') {
                 data.request_action = action;
             } else if (action === 'delete') {
                 data.request_action = 'delete';
             }
+            
             $.post(ajaxUrl, data)
             .done(function(response) {
-                console.log('QR Kermesse: Réponse AJAX pour ID ' + requestId + ':', response);
                 processed++;
                 if (response.success) {
                     if (action === 'delete') {
-                        removeRequestRow(requestId);
+                        $(`.request-checkbox[value="${requestId}"]`).closest('tr').fadeOut(300, function() { $(this).remove(); });
                     } else {
                         updateRequestRow(requestId, action);
                     }
-                } else {
-                    console.error('QR Kermesse: Erreur lors du traitement:', response.data);
                 }
                 if (processed === total) {
-                    $('.approve-request, .reject-request, .delete-request, #apply-bulk').prop('disabled', false);
+                    $('.request-checkbox, #apply-bulk').prop('disabled', false);
                     updateStats();
-                    let actionText = '';
-                    if (action === 'approve') actionText = 'approuvées';
-                    else if (action === 'reject') actionText = 'rejetées';
-                    else if (action === 'delete') actionText = 'supprimées';
-                    let message = `${total} demande(s) ${actionText} avec succès.`;
-                    alert(message);
+                    let actionText = action === 'approve' ? 'approuvées' : (action === 'reject' ? 'rejetées' : 'supprimées');
+                    alert(`${total} demande(s) ${actionText} avec succès.`);
                 }
             })
-            .fail(function(xhr, status, error) {
-                console.error('QR Kermesse: Erreur AJAX pour ID ' + requestId + ':', { xhr, status, error });
+            .fail(function() {
                 processed++;
                 if (processed === total) {
-                    $('.approve-request, .reject-request, .delete-request, #apply-bulk').prop('disabled', false);
-                    alert('Erreur lors du traitement de certaines demandes.');
+                    $('.request-checkbox, #apply-bulk').prop('disabled', false);
+                    alert('Erreur lors du traitement.');
                 }
             });
         });
     }
-    // Fonction pour retirer une ligne supprimée
-    function removeRequestRow(requestId) {
-        const $row = $(`.request-checkbox[value="${requestId}"]`).closest('tr');
-        $row.fadeOut(300, function() { $(this).remove(); updateStats(); });
-    }
-    // Fonction pour mettre à jour une ligne de demande
+    
+    // Mettre à jour ligne
     function updateRequestRow(requestId, action) {
         const $row = $(`.request-checkbox[value="${requestId}"]`).closest('tr');
         const statusText = action === 'approve' ? 'Approuvée' : 'Rejetée';
-        const statusClass = action === 'approve' ? 'status-approved' : 'status-rejected';
+        const statusClass = action === 'approve' ? 'approved' : 'rejected';
         
-        // Mettre à jour le statut
         $row.find('.status-badge').removeClass('status-pending status-approved status-rejected')
-            .addClass(statusClass).text(statusText);
-        
-        // Désactiver les actions
+            .addClass('status-' + statusClass).text(statusText);
         $row.find('.approve-request, .reject-request').remove();
         $row.find('.request-checkbox').prop('disabled', true);
-        
-        // Mettre à jour data-status pour les filtres
-        $row.attr('data-status', action === 'approve' ? 'approved' : 'rejected');
+        $row.attr('data-status', statusClass);
     }
     
-    // Fonction pour charger les détails d'une demande
+    // Charger détails
     function loadRequestDetails(requestId) {
-        // Ici vous pourriez charger plus de détails via AJAX
-        $('#request-details-content').html('<p>Chargement des détails...</p>');
-        $('#request-details-modal').show();
+        $('#request-details-content').html('<p style="text-align: center; color: var(--qr-text);">Chargement...</p>');
+        $('#request-details-modal').css('display', 'flex');
+        
+        $.post(ajaxUrl, {
+            action: 'qr_kermesse_get_request_details',
+            request_id: requestId,
+            nonce: nonce
+        })
+        .done(function(response) {
+            if (response.success) {
+                $('#request-details-content').html(response.data.html);
+            } else {
+                $('#request-details-content').html('<p style="color: var(--qr-error);">Erreur lors du chargement.</p>');
+            }
+        });
     }
     
-    // Fonction pour mettre à jour les statistiques
+    // Mettre à jour stats
     function updateStats() {
         const stats = {
             pending: $('.request-row[data-status="pending"]').length,
             approved: $('.request-row[data-status="approved"]').length,
             rejected: $('.request-row[data-status="rejected"]').length
         };
-        
-        $('.stat-pending').text(stats.pending);
-        $('.stat-approved').text(stats.approved);
-        $('.stat-rejected').text(stats.rejected);
+        $('.stat-pending, .qr-kermesse-stat-number:eq(0)').text(stats.pending);
+        $('.stat-approved, .qr-kermesse-stat-number:eq(1)').text(stats.approved);
+        $('.stat-rejected, .qr-kermesse-stat-number:eq(2)').text(stats.rejected);
     }
     
-    // Fonction pour fermer les modals
+    // Fermer modals
     window.closeModal = function(modalId) {
-        $('#' + modalId).hide();
+        $('#' + modalId).css('display', 'none');
     };
     
-    // Fermer les modals en cliquant dehors
+    // Fermer en cliquant dehors
     $(document).on('click', '.qr-modal', function(e) {
         if (e.target === this) {
-            $(this).hide();
+            $(this).css('display', 'none');
         }
-    });
-    
-    // Fermer les modals avec le bouton X
-    $('.qr-modal-close').on('click', function() {
-        $(this).closest('.qr-modal').hide();
     });
 });
 </script>
-
-<style>
-/* ⚠️ CSS VALIDÉ - NE PAS MODIFIER ⚠️ */
-/* CSS pour les modals si pas déjà défini */
-.qr-modal {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100% !important;
-    height: 100% !important;
-    background: rgba(0, 0, 0, 0.5) !important;
-    z-index: 99999 !important;
-    display: none !important;
-    align-items: center !important;
-    justify-content: center !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-}
-
-.qr-modal[style*="display: flex"] {
-    display: flex !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-}
-
-.qr-modal-content {
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-    max-width: 500px;
-    width: 90%;
-    max-height: 90%;
-    overflow: auto;
-}
-
-.qr-modal-header {
-    padding: 20px 20px 10px;
-    border-bottom: 1px solid #eee;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-}
-
-.qr-modal-header h3 {
-    margin: 0;
-    color: #333;
-}
-
-.qr-modal-close {
-    background: none;
-    border: none;
-    font-size: 24px;
-    cursor: pointer;
-    color: #666;
-    padding: 0;
-    width: 30px;
-    height: 30px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.qr-modal-body {
-    padding: 20px;
-}
-
-.qr-modal-footer {
-    padding: 10px 20px 20px;
-    text-align: right;
-}
-
-.qr-modal-footer .qr-btn {
-    margin-left: 10px;
-}
-</style>
