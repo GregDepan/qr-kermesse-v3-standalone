@@ -27,16 +27,16 @@ if (isset($_GET['error']) && $_GET['error'] === 'delete') {
 
 <div class="wrap qr-kermesse-admin">
     <!-- Header moderne avec actions -->
-    <div class="qr-kermesse-dashboard-header">
-        <div class="qr-kermesse-welcome">
+    <div class="qr-kermesse-page-header">
+        <div class="qr-kermesse-page-title">
             <h1>
                 <span class="dashicons dashicons-calendar-alt"></span>
                 Gestion des événements
             </h1>
-            <p class="qr-kermesse-subtitle">Créez et gérez vos événements</p>
+            <p class="qr-kermesse-page-subtitle">Créez et gérez vos événements</p>
         </div>
-        <div class="qr-kermesse-quick-actions">
-            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>" class="qr-kermesse-button primary">
+        <div class="qr-kermesse-page-actions">
+            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>" class="qr-kermesse-btn qr-kermesse-btn-primary">
                 <span class="dashicons dashicons-plus-alt"></span>
                 Nouvel événement
             </a>
@@ -44,14 +44,14 @@ if (isset($_GET['error']) && $_GET['error'] === 'delete') {
     </div>
 
     <!-- Barre de recherche moderne -->
-    <div class="qr-kermesse-card">
-        <div class="qr-kermesse-search-container" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-            <div class="qr-kermesse-search-box" style="flex: 1; min-width: 250px; position: relative;">
-                <span class="dashicons dashicons-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--qr-text-light);"></span>
-                <input type="text" id="events-search" class="qr-kermesse-search-input" placeholder="Rechercher un événement..." autocomplete="off" style="width: 100%; padding: 0.5rem 0.75rem 0.5rem 2.5rem; border: 1px solid var(--qr-border); border-radius: var(--qr-radius); font-size: 0.9375rem;">
+    <div class="qr-kermesse-card qr-kermesse-search-section">
+        <div class="qr-kermesse-search-container">
+            <div class="qr-kermesse-search-box">
+                <span class="dashicons dashicons-search"></span>
+                <input type="text" id="events-search" class="qr-kermesse-search-input" placeholder="Rechercher un événement..." autocomplete="off">
             </div>
             <div class="qr-kermesse-search-filters">
-                <select id="status-filter" class="qr-kermesse-filter-select" style="padding: 0.5rem 0.75rem; border: 1px solid var(--qr-border); border-radius: var(--qr-radius); font-size: 0.9375rem; background: var(--qr-bg-white);">
+                <select id="status-filter" class="qr-kermesse-filter-select">
                     <option value="">Tous les statuts</option>
                     <option value="draft">Brouillon</option>
                     <option value="active">Actif</option>
@@ -64,19 +64,19 @@ if (isset($_GET['error']) && $_GET['error'] === 'delete') {
 
     <!-- Liste des événements -->
     <?php if (empty($events)): ?>
-        <div class="qr-kermesse-card qr-kermesse-empty-state" style="text-align: center; padding: 3rem 2rem;">
-            <div class="qr-kermesse-empty-icon" style="margin-bottom: 1.5rem;">
-                <span class="dashicons dashicons-calendar-alt" style="font-size: 48px; color: var(--qr-text-light);"></span>
+        <div class="qr-kermesse-empty-state">
+            <div class="qr-kermesse-empty-icon">
+                <span class="dashicons dashicons-calendar-alt"></span>
             </div>
-            <h3 style="margin-bottom: 0.5rem; color: var(--qr-heading);">Aucun événement trouvé</h3>
-            <p style="color: var(--qr-text); margin-bottom: 1.5rem;">Créez votre premier événement pour commencer à gérer vos participants et leurs QR codes.</p>
-            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>" class="qr-kermesse-button primary">
+            <h3>Aucun événement trouvé</h3>
+            <p>Créez votre premier événement pour commencer à gérer vos participants et leurs QR codes.</p>
+            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>" class="qr-kermesse-btn qr-kermesse-btn-primary">
                 <span class="dashicons dashicons-plus-alt"></span>
                 Créer un événement
             </a>
         </div>
     <?php else: ?>
-        <div class="qr-kermesse-grid cols-3" id="events-container" style="margin-top: 1.5rem;">
+        <div class="qr-kermesse-events-grid" id="events-container">
             <?php foreach ($events as $event): 
                 $delete_url = wp_nonce_url(
                     admin_url('admin.php?page=qr-kermesse-events&action=delete&id=' . $event->id),
@@ -90,12 +90,12 @@ if (isset($_GET['error']) && $_GET['error'] === 'delete') {
                 
                 // Status avec couleur
                 $status_classes = [
-                    'draft' => 'draft',
-                    'active' => 'active', 
-                    'ended' => 'ended',
-                    'cancelled' => 'cancelled'
+                    'draft' => 'status-draft',
+                    'active' => 'status-active', 
+                    'ended' => 'status-ended',
+                    'cancelled' => 'status-cancelled'
                 ];
-                $status_class = $status_classes[$event->status] ?? 'draft';
+                $status_class = $status_classes[$event->status] ?? 'status-draft';
                 
                 // Status français
                 $status_labels = [
@@ -106,33 +106,33 @@ if (isset($_GET['error']) && $_GET['error'] === 'delete') {
                 ];
                 $status_label = $status_labels[$event->status] ?? 'Inconnu';
             ?>
-                <div class="qr-kermesse-card qr-kermesse-event-card" data-status="<?php echo esc_attr($event->status); ?>" data-name="<?php echo esc_attr(strtolower($event->name)); ?>" style="display: flex; flex-direction: column; padding: 0;">
-                    <div class="qr-kermesse-event-header" style="display: flex; justify-content: space-between; align-items: flex-start; padding: 1.5rem; border-bottom: 1px solid var(--qr-border);">
-                        <div class="qr-kermesse-event-title" style="flex: 1;">
-                            <h3 style="margin: 0 0 0.75rem 0; font-size: 1.125rem; color: var(--qr-heading);"><?php echo esc_html($event->name); ?></h3>
+                <div class="qr-kermesse-event-card" data-status="<?php echo esc_attr($event->status); ?>" data-name="<?php echo esc_attr(strtolower($event->name)); ?>">
+                    <div class="qr-kermesse-event-header">
+                        <div class="qr-kermesse-event-title">
+                            <h3><?php echo esc_html($event->name); ?></h3>
                             <span class="qr-kermesse-status-badge <?php echo $status_class; ?>">
                                 <?php echo $status_label; ?>
                             </span>
                         </div>
-                        <div class="qr-kermesse-event-actions-dropdown" style="position: relative;">
-                            <button class="qr-kermesse-button icon secondary" onclick="toggleEventActions(<?php echo $event->id; ?>)" style="padding: 0.375rem 0.5rem;">
+                        <div class="qr-kermesse-event-actions-dropdown">
+                            <button class="qr-kermesse-dropdown-toggle" onclick="toggleEventActions(<?php echo $event->id; ?>)">
                                 <span class="dashicons dashicons-ellipsis"></span>
                             </button>
-                            <div class="qr-kermesse-dropdown-menu" id="actions-<?php echo $event->id; ?>" style="position: absolute; right: 0; top: 100%; background: var(--qr-bg-white); border: 1px solid var(--qr-border); border-radius: var(--qr-radius); box-shadow: var(--qr-shadow-md); min-width: 200px; z-index: 100; display: none;">
-                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=edit&id=' . $event->id); ?>" class="qr-kermesse-dropdown-item" style="display: block; padding: 0.625rem 1rem; color: var(--qr-text); text-decoration: none; transition: var(--qr-transition);">
+                            <div class="qr-kermesse-dropdown-menu" id="actions-<?php echo $event->id; ?>">
+                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=edit&id=' . $event->id); ?>" class="qr-kermesse-dropdown-item">
                                     <span class="dashicons dashicons-edit"></span>
                                     Modifier
                                 </a>
-                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $event->id); ?>" class="qr-kermesse-dropdown-item" style="display: block; padding: 0.625rem 1rem; color: var(--qr-text); text-decoration: none; transition: var(--qr-transition);">
+                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $event->id); ?>" class="qr-kermesse-dropdown-item">
                                     <span class="dashicons dashicons-groups"></span>
                                     Participants (<?php echo $event->participant_count; ?>)
                                 </a>
-                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-emails&event_id=' . $event->id); ?>" class="qr-kermesse-dropdown-item" style="display: block; padding: 0.625rem 1rem; color: var(--qr-text); text-decoration: none; transition: var(--qr-transition);">
+                                <a href="<?php echo admin_url('admin.php?page=qr-kermesse-emails&event_id=' . $event->id); ?>" class="qr-kermesse-dropdown-item">
                                     <span class="dashicons dashicons-email"></span>
                                     Configurer emails
                                 </a>
-                                <div class="qr-kermesse-dropdown-divider" style="border-top: 1px solid var(--qr-border); margin: 0.25rem 0;"></div>
-                                <a href="<?php echo $delete_url; ?>" class="qr-kermesse-dropdown-item qr-kermesse-danger" onclick="return confirm('Êtes-vous sûr de vouloir supprimer cet événement ? Cette action est irréversible.');" style="display: block; padding: 0.625rem 1rem; color: var(--qr-error); text-decoration: none; transition: var(--qr-transition);">
+                                <div class="qr-kermesse-dropdown-divider"></div>
+                                <a href="<?php echo $delete_url; ?>" class="qr-kermesse-dropdown-item qr-kermesse-danger" onclick="return confirm('Êtes-vous sûr de vouloir supprimer cet événement ? Cette action est irréversible.');">
                                     <span class="dashicons dashicons-trash"></span>
                                     Supprimer
                                 </a>
@@ -140,35 +140,35 @@ if (isset($_GET['error']) && $_GET['error'] === 'delete') {
                         </div>
                     </div>
                     
-                    <div class="qr-kermesse-event-content" style="flex: 1; padding: 1.5rem;">
+                    <div class="qr-kermesse-event-content">
                         <?php if ($event->description): ?>
-                            <p class="qr-kermesse-event-description" style="color: var(--qr-text); font-size: 0.875rem; margin-bottom: 1rem; line-height: 1.5;"><?php echo esc_html(wp_trim_words($event->description, 20)); ?></p>
+                            <p class="qr-kermesse-event-description"><?php echo esc_html(wp_trim_words($event->description, 20)); ?></p>
                         <?php endif; ?>
                         
-                        <div class="qr-kermesse-event-details" style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem;">
-                            <div class="qr-kermesse-event-detail" style="display: flex; align-items: center; gap: 0.5rem; color: var(--qr-text); font-size: 0.875rem;">
-                                <span class="dashicons dashicons-location" style="color: var(--qr-text-light);"></span>
+                        <div class="qr-kermesse-event-details">
+                            <div class="qr-kermesse-event-detail">
+                                <span class="dashicons dashicons-location"></span>
                                 <span><?php echo esc_html($event->location ?: 'Lieu non précisé'); ?></span>
                             </div>
-                            <div class="qr-kermesse-event-detail" style="display: flex; align-items: center; gap: 0.5rem; color: var(--qr-text); font-size: 0.875rem;">
-                                <span class="dashicons dashicons-calendar" style="color: var(--qr-text-light);"></span>
+                            <div class="qr-kermesse-event-detail">
+                                <span class="dashicons dashicons-calendar"></span>
                                 <span>
                                     <?php echo $start_date->format('d/m/Y H:i'); ?> - 
                                     <?php echo $end_date->format('d/m/Y H:i'); ?>
                                 </span>
                             </div>
-                            <div class="qr-kermesse-event-detail" style="display: flex; align-items: center; gap: 0.5rem; color: var(--qr-text); font-size: 0.875rem;">
-                                <span class="dashicons dashicons-groups" style="color: var(--qr-text-light);"></span>
+                            <div class="qr-kermesse-event-detail">
+                                <span class="dashicons dashicons-groups"></span>
                                 <span><?php echo $event->participant_count; ?> participants</span>
                             </div>
                         </div>
                         
-                        <div class="qr-kermesse-event-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: auto;">
-                            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $event->id); ?>" class="qr-kermesse-button secondary" style="font-size: 0.8125rem; padding: 0.375rem 0.75rem;">
+                        <div class="qr-kermesse-event-actions">
+                            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $event->id); ?>" class="qr-kermesse-btn qr-kermesse-btn-secondary qr-kermesse-btn-small">
                                 <span class="dashicons dashicons-groups"></span>
                                 Gérer participants
                             </a>
-                            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=edit&id=' . $event->id); ?>" class="qr-kermesse-button primary" style="font-size: 0.8125rem; padding: 0.375rem 0.75rem;">
+                            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=edit&id=' . $event->id); ?>" class="qr-kermesse-btn qr-kermesse-btn-primary qr-kermesse-btn-small">
                                 <span class="dashicons dashicons-edit"></span>
                                 Modifier
                             </a>
