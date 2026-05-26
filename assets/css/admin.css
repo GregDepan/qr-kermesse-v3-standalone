@@ -1,0 +1,791 @@
+/**
+ * QR Kermesse V3 - Admin CSS Moderne (Style Sneat)
+ * 
+ * Design inspiré de Sneat Dashboard - Clean, Professional, Modern
+ * Couleurs sobres, ombres subtiles, cartes épurées
+ * 
+ * @version 3.0.5
+ * @date 10 mai 2026
+ */
+
+/* ==========================================================================
+   VARIABLES - Palette Sneat
+   ========================================================================== */
+
+:root {
+    /* Couleurs principales - Sneat Blue */
+    --qr-primary: #696cff;
+    --qr-primary-dark: #5e61e6;
+    --qr-primary-light: #ebe9ff;
+    
+    /* Couleurs sémantiques */
+    --qr-success: #71dd37;
+    --qr-success-light: #e3fad5;
+    --qr-warning: #ffab00;
+    --qr-warning-light: #fff2d4;
+    --qr-error: #ff3e1d;
+    --qr-error-light: #ffe0db;
+    --qr-info: #03c3ec;
+    --qr-info-light: #d7f7fc;
+    
+    /* Neutres - Sneat Grays */
+    --qr-text: #697a8d;
+    --qr-text-dark: #566a7f;
+    --qr-text-light: #a3aed0;
+    --qr-heading: #566a7f;
+    --qr-border: #d9dee3;
+    --qr-bg: #f5f5f9;
+    --qr-bg-white: #ffffff;
+    --qr-bg-light: #f7f7f9;
+    
+    /* Ombres - Sneat Shadows */
+    --qr-shadow-sm: 0 0.125rem 0.25rem rgba(165, 179, 198, 0.2);
+    --qr-shadow-md: 0 0.25rem 1rem rgba(165, 179, 198, 0.25);
+    --qr-shadow-lg: 0 0.625rem 1.375rem rgba(165, 179, 198, 0.3);
+    
+    /* Rayons */
+    --qr-radius: 0.375rem;
+    --qr-radius-lg: 0.5rem;
+    
+    /* Transitions */
+    --qr-transition: all 0.2s ease-in-out;
+}
+
+/* ==========================================================================
+   BASE
+   ========================================================================== */
+
+.qr-kermesse-admin {
+    max-width: 1400px;
+    margin: 24px 0;
+    font-family: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    color: var(--qr-text);
+    line-height: 1.53;
+    background: var(--qr-bg);
+    padding: 24px;
+    border-radius: var(--qr-radius-lg);
+}
+
+.qr-kermesse-admin * {
+    box-sizing: border-box;
+}
+
+/* Titres */
+.qr-kermesse-admin h1 {
+    font-size: 1.625rem;
+    font-weight: 500;
+    color: var(--qr-heading);
+    margin-bottom: 1.5rem;
+}
+
+.qr-kermesse-admin h2 {
+    font-size: 1.25rem;
+    font-weight: 500;
+    color: var(--qr-heading);
+    margin-bottom: 1rem;
+}
+
+.qr-kermesse-admin h3 {
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--qr-heading);
+    margin-bottom: 0.75rem;
+}
+
+/* ==========================================================================
+   CARTES - Style Sneat
+   ========================================================================== */
+
+.qr-kermesse-card {
+    background: var(--qr-bg-white);
+    border: 0;
+    border-radius: var(--qr-radius-lg);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: var(--qr-shadow-sm);
+    transition: var(--qr-transition);
+}
+
+.qr-kermesse-card:hover {
+    box-shadow: var(--qr-shadow-md);
+}
+
+.qr-kermesse-card > h2 {
+    margin-top: 0;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--qr-border);
+    color: var(--qr-heading);
+    font-size: 1.125rem;
+    font-weight: 500;
+}
+
+.qr-kermesse-card > h3 {
+    margin-top: 0;
+    margin-bottom: 0.875rem;
+    color: var(--qr-heading);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.qr-kermesse-card > p {
+    margin-bottom: 1rem;
+    color: var(--qr-text);
+    font-size: 0.9375rem;
+}
+
+/* Cartes avec accent coloré discret */
+.qr-kermesse-card.accent-primary {
+    border-top: 3px solid var(--qr-primary);
+}
+
+.qr-kermesse-card.accent-success {
+    border-top: 3px solid var(--qr-success);
+}
+
+.qr-kermesse-card.accent-warning {
+    border-top: 3px solid var(--qr-warning);
+}
+
+.qr-kermesse-card.accent-error {
+    border-top: 3px solid var(--qr-error);
+}
+
+/* ==========================================================================
+   BOUTONS - Style Sneat
+   ========================================================================== */
+
+.qr-kermesse-button,
+.qr-kermesse-admin .button,
+.qr-kermesse-admin .button-primary,
+.qr-kermesse-admin .button-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.4;
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: var(--qr-radius);
+    cursor: pointer;
+    transition: var(--qr-transition);
+    white-space: nowrap;
+    letter-spacing: 0.17px;
+}
+
+/* Bouton primaire */
+.qr-kermesse-button.primary,
+.qr-kermesse-admin .button-primary {
+    background: var(--qr-primary);
+    border-color: var(--qr-primary);
+    color: #ffffff;
+    box-shadow: 0 0.125rem 0.25rem rgba(105, 108, 255, 0.4);
+}
+
+.qr-kermesse-button.primary:hover,
+.qr-kermesse-admin .button-primary:hover {
+    background: var(--qr-primary-dark);
+    border-color: var(--qr-primary-dark);
+    color: #ffffff;
+    transform: translateY(-1px);
+    box-shadow: 0 0.25rem 0.5rem rgba(105, 108, 255, 0.5);
+}
+
+/* Bouton secondaire */
+.qr-kermesse-button.secondary,
+.qr-kermesse-admin .button-secondary {
+    background: var(--qr-bg-white);
+    border-color: var(--qr-border);
+    color: var(--qr-text);
+}
+
+.qr-kermesse-button.secondary:hover,
+.qr-kermesse-admin .button-secondary:hover {
+    background: var(--qr-bg-light);
+    border-color: var(--qr-text-light);
+    color: var(--qr-text-dark);
+}
+
+/* Bouton danger */
+.qr-kermesse-button.danger {
+    background: var(--qr-bg-white);
+    border-color: var(--qr-error);
+    color: var(--qr-error);
+}
+
+.qr-kermesse-button.danger:hover {
+    background: var(--qr-error);
+    border-color: var(--qr-error);
+    color: #ffffff;
+}
+
+/* Bouton icône */
+.qr-kermesse-button.icon {
+    padding: 0.5rem 0.75rem;
+}
+
+.qr-kermesse-button.icon .dashicons {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+}
+
+/* Boutons dans les tableaux d'action */
+.qr-kermesse-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.qr-kermesse-actions .button {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    height: auto;
+}
+
+/* ==========================================================================
+   TABLEAUX - Style Sneat
+   ========================================================================== */
+
+.qr-kermesse-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin-bottom: 1.5rem;
+}
+
+.qr-kermesse-table thead {
+    background: var(--qr-bg-light);
+}
+
+.qr-kermesse-table th {
+    padding: 0.625rem 1.25rem;
+    text-align: left;
+    font-weight: 500;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--qr-text-light);
+    border-bottom: 1px solid var(--qr-border);
+}
+
+.qr-kermesse-table td {
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid var(--qr-border);
+    font-size: 0.875rem;
+    color: var(--qr-text);
+    vertical-align: middle;
+}
+
+.qr-kermesse-table tbody tr {
+    transition: var(--qr-transition);
+}
+
+.qr-kermesse-table tbody tr:hover {
+    background: var(--qr-bg-light);
+}
+
+.qr-kermesse-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* ==========================================================================
+   BADGES & STATUTS - Style Sneat
+   ========================================================================== */
+
+.qr-kermesse-badge,
+.qr-kermesse-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.375;
+    border-radius: 0.25rem;
+    letter-spacing: 0.17px;
+}
+
+/* Statuts sémantiques */
+.qr-kermesse-status-badge.status-active,
+.qr-kermesse-badge.active {
+    background: var(--qr-success-light);
+    color: var(--qr-success);
+}
+
+.qr-kermesse-status-badge.status-draft,
+.qr-kermesse-badge.draft {
+    background: var(--qr-bg-light);
+    color: var(--qr-text-light);
+}
+
+.qr-kermesse-status-badge.status-ended,
+.qr-kermesse-badge.ended {
+    background: var(--qr-warning-light);
+    color: var(--qr-warning);
+}
+
+.qr-kermesse-status-badge.status-cancelled,
+.qr-kermesse-badge.cancelled {
+    background: var(--qr-error-light);
+    color: var(--qr-error);
+}
+
+.qr-kermesse-status-badge.status-registered,
+.qr-kermesse-badge.registered {
+    background: var(--qr-info-light);
+    color: var(--qr-info);
+}
+
+.qr-kermesse-status-badge.status-checked_in,
+.qr-kermesse-badge.checked-in {
+    background: var(--qr-success-light);
+    color: var(--qr-success);
+}
+
+/* ==========================================================================
+   FORMULAIRES - Style Sneat
+   ========================================================================== */
+
+.qr-kermesse-form .form-group {
+    margin-bottom: 1.25rem;
+}
+
+.qr-kermesse-form label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-weight: 500;
+    font-size: 0.8125rem;
+    color: var(--qr-heading);
+}
+
+.qr-kermesse-form input[type="text"],
+.qr-kermesse-form input[type="email"],
+.qr-kermesse-form input[type="url"],
+.qr-kermesse-form input[type="number"],
+.qr-kermesse-form input[type="tel"],
+.qr-kermesse-form input[type="date"],
+.qr-kermesse-form input[type="time"],
+.qr-kermesse-form select,
+.qr-kermesse-form textarea {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--qr-text);
+    background: var(--qr-bg-white);
+    border: 1px solid var(--qr-border);
+    border-radius: var(--qr-radius);
+    transition: var(--qr-transition);
+}
+
+.qr-kermesse-form input:focus,
+.qr-kermesse-form select:focus,
+.qr-kermesse-form textarea:focus {
+    border-color: var(--qr-primary);
+    outline: 0;
+    box-shadow: 0 0 0 2px var(--qr-primary-light);
+}
+
+.qr-kermesse-form textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.qr-kermesse-form .help-text {
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    color: var(--qr-text-light);
+}
+
+/* ==========================================================================
+   ALERTES & NOTIFICATIONS - Style Sneat
+   ========================================================================== */
+
+.qr-kermesse-alert {
+    padding: 0.875rem 1rem;
+    margin-bottom: 1rem;
+    border-radius: var(--qr-radius);
+    border-left: 4px solid;
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.qr-kermesse-alert.success {
+    background: var(--qr-success-light);
+    border-color: var(--qr-success);
+    color: var(--qr-success);
+}
+
+.qr-kermesse-alert.error {
+    background: var(--qr-error-light);
+    border-color: var(--qr-error);
+    color: var(--qr-error);
+}
+
+.qr-kermesse-alert.warning {
+    background: var(--qr-warning-light);
+    border-color: var(--qr-warning);
+    color: var(--qr-warning);
+}
+
+.qr-kermesse-alert.info {
+    background: var(--qr-info-light);
+    border-color: var(--qr-info);
+    color: var(--qr-info);
+}
+
+/* ==========================================================================
+   GRILLES & LAYOUT
+   ========================================================================== */
+
+.qr-kermesse-grid {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.qr-kermesse-grid.cols-2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.qr-kermesse-grid.cols-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.qr-kermesse-grid.cols-4 {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 1024px) {
+    .qr-kermesse-grid.cols-4 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .qr-kermesse-grid.cols-2,
+    .qr-kermesse-grid.cols-3,
+    .qr-kermesse-grid.cols-4 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ==========================================================================
+   DASHBOARD - Cartes en grille style Sneat
+   ========================================================================== */
+
+/* Header dashboard */
+.qr-kermesse-dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--qr-border);
+}
+
+.qr-kermesse-welcome h1 {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.625rem;
+    font-weight: 500;
+    color: var(--qr-heading);
+}
+
+.qr-kermesse-welcome h1 .dashicons {
+    color: var(--qr-primary);
+    margin-right: 0.5rem;
+}
+
+.qr-kermesse-subtitle {
+    margin: 0;
+    color: var(--qr-text-light);
+    font-size: 0.9375rem;
+}
+
+/* Actions rapides - Grille 4 cartes */
+.qr-kermesse-actions-section {
+    margin-bottom: 2rem;
+}
+
+.qr-kermesse-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+@media (max-width: 1200px) {
+    .qr-kermesse-actions-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .qr-kermesse-actions-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Cartes d'action */
+.qr-kermesse-action-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.5rem;
+    background: var(--qr-bg-white);
+    border-radius: var(--qr-radius-lg);
+    box-shadow: var(--qr-shadow-sm);
+    transition: var(--qr-transition);
+    text-decoration: none;
+    border: 1px solid transparent;
+}
+
+.qr-kermesse-action-card:hover {
+    box-shadow: var(--qr-shadow-md);
+    transform: translateY(-2px);
+    border-color: var(--qr-primary-light);
+}
+
+.qr-kermesse-action-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--qr-radius);
+    flex-shrink: 0;
+}
+
+.qr-kermesse-action-icon .dashicons {
+    font-size: 24px;
+    width: 24px;
+    height: 24px;
+}
+
+/* Couleurs des actions */
+.qr-kermesse-action-primary .qr-kermesse-action-icon {
+    background: var(--qr-primary-light);
+    color: var(--qr-primary);
+}
+
+.qr-kermesse-action-events .qr-kermesse-action-icon {
+    background: var(--qr-success-light);
+    color: var(--qr-success);
+}
+
+.qr-kermesse-action-participants .qr-kermesse-action-icon {
+    background: var(--qr-info-light);
+    color: var(--qr-info);
+}
+
+.qr-kermesse-action-stats .qr-kermesse-action-icon {
+    background: var(--qr-warning-light);
+    color: var(--qr-warning);
+}
+
+.qr-kermesse-action-content h3 {
+    margin: 0 0 0.25rem 0;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: var(--qr-heading);
+}
+
+.qr-kermesse-action-content p {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: var(--qr-text-light);
+}
+
+/* Stats détaillées - Grille 4 cartes */
+.qr-kermesse-stats-section {
+    margin-bottom: 2rem;
+}
+
+.qr-kermesse-stats-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+}
+
+@media (max-width: 1200px) {
+    .qr-kermesse-stats-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .qr-kermesse-stats-cards {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Cartes de statistiques */
+.qr-kermesse-stat-item {
+    background: var(--qr-bg-white);
+    border-radius: var(--qr-radius-lg);
+    padding: 1.5rem;
+    box-shadow: var(--qr-shadow-sm);
+    transition: var(--qr-transition);
+}
+
+.qr-kermesse-stat-item:hover {
+    box-shadow: var(--qr-shadow-md);
+    transform: translateY(-2px);
+}
+
+.qr-kermesse-stat-item .qr-kermesse-stat-number {
+    font-size: 2rem;
+    font-weight: 500;
+    color: var(--qr-primary);
+    line-height: 1.2;
+    margin-bottom: 0.25rem;
+}
+
+.qr-kermesse-stat-item .qr-kermesse-stat-label {
+    font-size: 0.8125rem;
+    color: var(--qr-text-light);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+/* Setup card */
+.qr-kermesse-setup-card {
+    text-align: center;
+    padding: 3rem 2rem;
+}
+
+.qr-kermesse-setup-icon {
+    margin-bottom: 1.5rem;
+}
+
+.qr-kermesse-setup-icon .dashicons {
+    font-size: 48px;
+    width: 48px;
+    height: 48px;
+    color: var(--qr-text-light);
+}
+
+/* ==========================================================================
+   STATS & KPI - Style Sneat
+   ========================================================================== */
+
+.qr-kermesse-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.qr-kermesse-stat-card {
+    background: var(--qr-bg-white);
+    border-radius: var(--qr-radius-lg);
+    padding: 1.5rem;
+    box-shadow: var(--qr-shadow-sm);
+    transition: var(--qr-transition);
+}
+
+.qr-kermesse-stat-card:hover {
+    box-shadow: var(--qr-shadow-md);
+    transform: translateY(-2px);
+}
+
+.qr-kermesse-stat-number {
+    font-size: 2rem;
+    font-weight: 500;
+    color: var(--qr-primary);
+    line-height: 1.2;
+    margin-bottom: 0.25rem;
+}
+
+.qr-kermesse-stat-label {
+    font-size: 0.8125rem;
+    color: var(--qr-text-light);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+
+.qr-kermesse-stat-card.success .qr-kermesse-stat-number {
+    color: var(--qr-success);
+}
+
+.qr-kermesse-stat-card.warning .qr-kermesse-stat-number {
+    color: var(--qr-warning);
+}
+
+.qr-kermesse-stat-card.error .qr-kermesse-stat-number {
+    color: var(--qr-error);
+}
+
+/* ==========================================================================
+   UTILITAIRES
+   ========================================================================== */
+
+.qr-mt-0 { margin-top: 0 !important; }
+.qr-mt-1 { margin-top: 0.25rem !important; }
+.qr-mt-2 { margin-top: 0.5rem !important; }
+.qr-mt-3 { margin-top: 1rem !important; }
+.qr-mt-4 { margin-top: 1.5rem !important; }
+
+.qr-mb-0 { margin-bottom: 0 !important; }
+.qr-mb-1 { margin-bottom: 0.25rem !important; }
+.qr-mb-2 { margin-bottom: 0.5rem !important; }
+.qr-mb-3 { margin-bottom: 1rem !important; }
+.qr-mb-4 { margin-bottom: 1.5rem !important; }
+
+.qr-text-center { text-align: center; }
+.qr-text-right { text-align: right; }
+.qr-text-muted { color: var(--qr-text-light) !important; }
+.qr-text-success { color: var(--qr-success) !important; }
+.qr-text-warning { color: var(--qr-warning) !important; }
+.qr-text-error { color: var(--qr-error) !important; }
+
+.qr-flex { display: flex; }
+.qr-flex-between { justify-content: space-between; }
+.qr-flex-center { align-items: center; }
+.qr-flex-gap { gap: 0.5rem; }
+
+.qr-hidden { display: none; }
+.qr-block { display: block; }
+
+/* ==========================================================================
+   RESPONSIVE
+   ========================================================================== */
+
+@media (max-width: 782px) {
+    .qr-kermesse-admin {
+        padding: 1rem;
+        margin: 1rem 0;
+    }
+    
+    .qr-kermesse-card {
+        padding: 1rem;
+    }
+    
+    .qr-kermesse-table {
+        font-size: 0.8125rem;
+    }
+    
+    .qr-kermesse-table th,
+    .qr-kermesse-table td {
+        padding: 0.5rem 0.75rem;
+    }
+    
+    .qr-kermesse-actions {
+        flex-direction: column;
+    }
+    
+    .qr-kermesse-actions .button {
+        width: 100%;
+        justify-content: center;
+    }
+    
+    .qr-kermesse-stats {
+        grid-template-columns: 1fr;
+    }
+}
