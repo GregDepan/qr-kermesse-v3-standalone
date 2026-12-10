@@ -518,8 +518,11 @@ document.addEventListener('DOMContentLoaded', function() {
             }
             
             // Vérifier que l'événement n'est pas dans le passé (avec tolérance de 1 heure)
+            // ⚠️ Uniquement en création : en édition, l'événement peut avoir commencé
+            // dans le passé (ex. passage en "Terminé"/"Actif" après la kermesse)
+            const isEditMode = <?php echo $is_edit ? 'true' : 'false'; ?>;
             const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);
-            if (start < oneHourAgo) {
+            if (!isEditMode && start < oneHourAgo) {
                 showError(startDate, 'L\'événement ne peut pas commencer dans le passé');
                 hasError = true;
             }
