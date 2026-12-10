@@ -244,7 +244,7 @@ class QR_Kermesse_Email {
      */
     public function send_email($to, $subject, $message, $headers = [], $options = []) {
         $attempts = 0;
-        $max_attempts = $options['test'] ?? false ? 1 : $this->smtp_config['retry_attempts'];
+        $max_attempts = $options['test'] ?? false ? 1 : ($options['max_attempts'] ?? $this->smtp_config['retry_attempts']);
         $last_error = '';
         
         // Préparer les headers

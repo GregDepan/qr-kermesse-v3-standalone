@@ -1432,7 +1432,7 @@ class QR_Kermesse_Admin {
                 : $email_handler->process_email_variables(QR_Kermesse_Email_Template::default_subject('welcome'), $participant, $qr_image, $modification_link);
             
             // Envoi de l'email
-            $result = $email_handler->send_email($participant->email, $subject, $body);
+            $result = $email_handler->send_email($participant->email, $subject, $body, [], ['max_attempts' => 1]);
             
             // Log dans la table email_logs
             $this->database->insert('email_logs', [
@@ -1547,7 +1547,7 @@ class QR_Kermesse_Admin {
                 }
                 
                 // Envoyer l'email
-                $result = $email_handler->send_email($participant->email, $subject, $body);
+                $result = $email_handler->send_email($participant->email, $subject, $body, [], ['max_attempts' => 1]);
                 
                 // Logger l'envoi
                 $this->database->insert('email_logs', [
@@ -1675,7 +1675,7 @@ class QR_Kermesse_Admin {
                 }
                 
                 // Envoyer l'email
-                $result = $email_handler->send_email($participant->email, $subject, $body);
+                $result = $email_handler->send_email($participant->email, $subject, $body, [], ['max_attempts' => 1]);
                 
                 // Logger l'envoi
                 $this->database->insert('email_logs', [
@@ -2110,7 +2110,7 @@ class QR_Kermesse_Admin {
             $subject = $email_handler->process_email_variables($tpl_subject, $participant, $qr_image, $modification_link);
             
             // Utiliser la méthode send_email unifiée
-            $result = $email_handler->send_email($participant->email, $subject, $body);
+            $result = $email_handler->send_email($participant->email, $subject, $body, [], ['max_attempts' => 1]);
             $email_sent = $result['success'];
             $email_error = $email_sent ? '' : ($result['error'] ?? 'Erreur inconnue');
             
