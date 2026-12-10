@@ -3,7 +3,7 @@
  * Plugin Name: QR Kermesse V3 Standalone
  * Plugin URI: https://github.com/GregDepan/qr-kermesse-v3-standalone
  * Description: Système complet de gestion d'événements avec QR codes, gestion des participants et scanner intégré.
- * Version: 3.0.0
+ * Version: 3.0.4
  * Author: Greg Depan
  * Author URI: https://github.com/GregDepan
  * License: GPL v2 or later
@@ -36,7 +36,23 @@ if (!defined('ABSPATH')) {
 }
 
 // Définition des constantes du plugin
-define('QR_KERMESSE_VERSION', '3.0.0');
+define('QR_KERMESSE_VERSION', '3.0.4');
+
+// Mises à jour automatiques via GitHub (plugin-update-checker)
+require_once plugin_dir_path(__FILE__) . 'includes/lib/plugin-update-checker/load-v6p0.php';
+if (class_exists('\YahnisElsts\PluginUpdateChecker\v6p0\PucFactory')) {
+    try {
+        $qrKermesseUpdateChecker = \YahnisElsts\PluginUpdateChecker\v6p0\PucFactory::buildUpdateChecker(
+            'https://github.com/GregDepan/qr-kermesse-v3-standalone',
+            __FILE__,
+            'qr-kermesse'
+        );
+        // Utiliser les releases GitHub (asset zip) plutôt que la branche
+        $qrKermesseUpdateChecker->getVcsApi()->enableReleaseAssets();
+    } catch (Exception $e) {
+        error_log('QR Kermesse - update checker: ' . $e->getMessage());
+    }
+}
 define('QR_KERMESSE_FILE', __FILE__);
 define('QR_KERMESSE_PATH', plugin_dir_path(__FILE__));
 define('QR_KERMESSE_URL', plugin_dir_url(__FILE__));
