@@ -1423,12 +1423,13 @@ class QR_Kermesse_Admin {
             $modification_link = home_url("/qr-modify?token=" . $email_handler->generate_modification_token($participant->id));
             
             // Remplacement des variables dynamiques via process_email_variables
+            // Unification v3.0.12 : fallback = modèle affiché dans l'éditeur
             $body = $template_body
                 ? $email_handler->process_email_variables($template_body, $participant, $qr_image, $modification_link)
-                : $email_handler->get_email_template($participant, $qr_image);
+                : $email_handler->process_email_variables(QR_Kermesse_Email_Template::default_body('welcome'), $participant, $qr_image, $modification_link);
             $subject = $template && !empty($template->subject)
                 ? $email_handler->process_email_variables($template->subject, $participant, $qr_image, $modification_link)
-                : 'Bienvenue à ' . $participant->event_name;
+                : $email_handler->process_email_variables(QR_Kermesse_Email_Template::default_subject('welcome'), $participant, $qr_image, $modification_link);
             
             // Envoi de l'email
             $result = $email_handler->send_email($participant->email, $subject, $body);
@@ -1662,16 +1663,15 @@ class QR_Kermesse_Admin {
                 if ($template && !empty($template->body)) {
                     $body = $email_handler->process_email_variables($template->body, $participant, $qr_image, $modification_link);
                 } else {
-                    // Template par défaut pour rappel
-                    $default_body = "Bonjour {$participant->first_name},<br><br>Petit rappel pour l'événement {$participant->event_name} le " . date('d/m/Y à H:i', strtotime($participant->date_start)) . " à {$participant->location}.<br><br>Votre QR code d'accès :<br>{$qr_image}<br><br>À très bientôt !";
-                    $body = $email_handler->process_email_variables($default_body, $participant, $qr_image, $modification_link);
+                    // Template par défaut = modèle de l'éditeur (unification v3.0.12)
+                    $body = $email_handler->process_email_variables(QR_Kermesse_Email_Template::default_body('reminder'), $participant, $qr_image, $modification_link);
                 }
                 
                 // Préparer le sujet
                 if ($template && !empty($template->subject)) {
                     $subject = $email_handler->process_email_variables($template->subject, $participant, $qr_image, $modification_link);
                 } else {
-                    $subject = 'Rappel - ' . $participant->event_name;
+                    $subject = $email_handler->process_email_variables(QR_Kermesse_Email_Template::default_subject('reminder'), $participant, $qr_image, $modification_link);
                 }
                 
                 // Envoyer l'email
@@ -2080,14 +2080,9 @@ class QR_Kermesse_Admin {
                 $tpl_type = ($status === 'approved') ? 'quota_approved' : 'quota_refused';
             $tpl = $email_template->get_by_event_type($participant->event_id, $tpl_type);
             
-            // Templates par défaut si non définis
-            $default_templates = [
-                'quota_approved' => "Bonjour {{prenom}},<br><br>Votre demande de quota a été <b>approuvée</b> pour l'événement {{evenement}} le {{date}}.<br>QR code :<br>{{qr_image}}<br><br>Merci !",
-                'quota_refused' => "Bonjour {{prenom}},<br><br>Votre demande de quota a été <b>refusée</b> pour l'événement {{evenement}} le {{date}}.<br>Pour toute question, contactez-nous.<br><br>Merci !"
-            ];
-            
-            $tpl_body = $tpl ? $tpl->body : $default_templates[$tpl_type];
-            $tpl_subject = $tpl ? $tpl->subject : (($status === 'approved') ? 'Quota approuvé' : 'Quota refusé');
+            // Templates par défaut = mêmes modèles que l'éditeur (unification v3.0.12)
+            $tpl_body = ($tpl && !empty($tpl->body)) ? $tpl->body : QR_Kermesse_Email_Template::default_body($tpl_type);
+            $tpl_subject = ($tpl && !empty($tpl->subject)) ? $tpl->subject : QR_Kermesse_Email_Template::default_subject($tpl_type);
             
             // Utiliser la même classe email que ajax_send_participant_email
             require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
