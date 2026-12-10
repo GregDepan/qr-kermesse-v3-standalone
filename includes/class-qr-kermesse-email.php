@@ -786,6 +786,23 @@ class QR_Kermesse_Email {
             $participant->qr_code ?? ''
         ], $template);
 
+        // ⚠️ FIX v3.0.7 - Lien de modification dans un href ⚠️
+        // Si {{lien_modification}} (ou {modification_link}) est utilisé DANS un href,
+        // on y met l'URL brute et non le bouton HTML (un <a> imbriqué dans un href
+        // casse le HTML du mail : bouton non cliquable, "class='button'" visible).
+        $fr_vars['lien_modification_url'] = $modification_link; // URL brute, toujours disponible
+        $template = str_replace(
+            [
+                "href=\"{{lien_modification}}\"",
+                "href='{{lien_modification}}'",
+                'href=&quot;{{lien_modification}}&quot;',
+                "href=\"{modification_link}\"",
+                "href='{modification_link}'"
+            ],
+            'href="' . $modification_link . '"',
+            $template
+        );
+
         // Remplacement {{variable}} (français, double accolade)
         foreach ($fr_vars as $key => $value) {
             $template = str_replace('{{' . $key . '}}', $value, $template);
