@@ -53,6 +53,7 @@ if (isset($this) && $this->database) {
         JOIN {$this->database->get_table_name('participants')} p ON pr.participant_id = p.id
         JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
         LEFT JOIN " . $GLOBALS['wpdb']->users . " u ON pr.processed_by = u.ID
+        WHERE e.status = 'active'
         ORDER BY pr.created_at DESC
     ";
     

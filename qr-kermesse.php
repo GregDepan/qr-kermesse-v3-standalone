@@ -3,7 +3,7 @@
  * Plugin Name: QR Kermesse V3 Standalone
  * Plugin URI: https://github.com/GregDepan/qr-kermesse-v3-standalone
  * Description: Système complet de gestion d'événements avec QR codes, gestion des participants et scanner intégré.
- * Version: 3.0.10
+ * Version: 3.0.11
  * Author: Greg Depan
  * Author URI: https://github.com/GregDepan
  * License: GPL v2 or later
@@ -36,7 +36,7 @@ if (!defined('ABSPATH')) {
 }
 
 // Définition des constantes du plugin
-define('QR_KERMESSE_VERSION', '3.0.10');
+define('QR_KERMESSE_VERSION', '3.0.11');
 
 // Mises à jour automatiques via GitHub (plugin-update-checker)
 // ⚠️ On passe par un fichier JSON de métadonnées servi sur raw.githubusercontent.com :

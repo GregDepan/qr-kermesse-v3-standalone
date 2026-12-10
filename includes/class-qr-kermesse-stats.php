@@ -82,6 +82,20 @@ if (!class_exists('QR_Kermesse_Stats')) {
             }
             sort($time_slots);
 
+            // Trier les événements : le plus récent en haut, le plus ancien en bas
+            $event_dates = [];
+            $events_rows = $this->database->get_results(
+                "SELECT id, name, date_start FROM $events_table"
+            );
+            foreach ($events_rows as $er) {
+                $event_dates[$er->name] = $er->date_start;
+            }
+            usort($events, function($a, $b) use ($event_dates) {
+                $da = strtotime($event_dates[$a] ?? '1970-01-01');
+                $db = strtotime($event_dates[$b] ?? '1970-01-01');
+                return $db <=> $da; // DESC : plus récent d'abord
+            });
+
             echo '<div class="wrap qr-kermesse-admin">';
             echo '<h1><span class="dashicons dashicons-chart-bar"></span> Statistiques avancées (quotas scannés par événement, demi-heure, scanneur)</h1>';
             echo '<p>Nombre de quotas scannés par événement, par demi-heure et par utilisateur scanneur.</p>';

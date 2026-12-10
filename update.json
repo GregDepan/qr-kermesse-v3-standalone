@@ -1,13 +1,13 @@
 {
     "name": "QR Kermesse V3 Standalone",
     "slug": "qr-kermesse",
-    "version": "3.0.10",
+    "version": "3.0.11",
     "author": "Greg Depan",
     "author_profile": "https://github.com/GregDepan",
     "requires": "5.0",
     "tested": "6.3",
     "requires_php": "7.4",
-    "download_url": "https://github.com/GregDepan/qr-kermesse-v3-standalone/releases/download/v3.0.10/qr-kermesse-v3.0.10.zip",
+    "download_url": "https://github.com/GregDepan/qr-kermesse-v3-standalone/releases/download/v3.0.11/qr-kermesse-v3.0.11.zip",
     "last_updated": "2026-12-10",
     "sections": {
         "description": "Système complet de gestion d'événements avec QR codes, gestion des participants et scanner intégré."
