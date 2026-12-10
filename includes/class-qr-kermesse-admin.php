@@ -1385,9 +1385,11 @@ class QR_Kermesse_Admin {
         }
         
         // ⚠️ CORRECTION RATE LIMITING - Vérifier la fréquence d'envoi ⚠️
-        if (!$this->can_send_email($participant_id, 'welcome')) {
+        // Renvoi forcé possible (force=1) : contourne la limite de 1 minute (admin uniquement)
+        $force_resend = !empty($_POST['force']);
+        if (!$force_resend && !$this->can_send_email($participant_id, 'welcome')) {
             $this->release_email_lock($participant_id, 'welcome');
-            wp_send_json_error('Un email a déjà été envoyé récemment à ce participant. Veuillez patienter avant de renvoyer.');
+            wp_send_json_error('Un email a été envoyé il y a moins d\'une minute à ce participant. Réessaie dans une minute (ou coche « Renvoyer »).');
         }
         
         try {
@@ -1507,8 +1509,8 @@ class QR_Kermesse_Admin {
                 continue;
             }
             
-            // Vérifier le rate limiting (optionnel)
-            if (!$this->can_send_email($participant_id, 'welcome')) {
+            // Vérifier le rate limiting (optionnel) — sauf renvoi forcé
+            if (empty($_POST['force']) && !$this->can_send_email($participant_id, 'welcome')) {
                 $errors[] = "Participant {$participant->email} : email déjà envoyé récemment";
                 continue;
             }

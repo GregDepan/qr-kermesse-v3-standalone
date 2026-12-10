@@ -258,7 +258,7 @@ if (class_exists('QR_Kermesse_Participants')) {
                             <button class="qr-btn-icon" onclick="editParticipant(<?php echo $participant->id; ?>)" title="Modifier">
                                 <span class="dashicons dashicons-edit"></span>
                             </button>
-                            <button class="qr-btn-icon" onclick="sendEmail(<?php echo $participant->id; ?>)" title="Envoyer email">
+                            <button class="qr-btn-icon" onclick="sendEmail(<?php echo $participant->id; ?>)" title="<?php echo (!empty($participant->email_sent)) ? 'Renvoyer le mail d\'accueil' : 'Envoyer le mail d\'accueil'; ?>">
                                 <?php
                                 $email_status_class = 'email-none';
                                 $email_title = 'Aucun email envoyé';
@@ -557,13 +557,14 @@ jQuery(document).ready(function($) {
 // Fonction pour envoyer le mail d'accueil à un participant
 function sendEmail(participantId) {
     if (!participantId) return;
-    if (!confirm('Envoyer le mail d\'accueil à ce participant ?')) return;
+    if (!confirm('Envoyer (ou renvoyer) le mail d\'accueil à ce participant ?')) return;
     jQuery.ajax({
         url: ajaxurl,
         type: 'POST',
         data: {
             action: 'qr_kermesse_send_participant_email',
             participant_id: participantId,
+            force: 1,
             nonce: qr_kermesse_admin.nonce
         },
         success: function(response) {
