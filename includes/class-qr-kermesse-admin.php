@@ -2001,7 +2001,7 @@ class QR_Kermesse_Admin {
         if (!$existing_request) {
             // Diagnostic v3.0.13 : dire si la demande existe et son statut réel + erreur SQL éventuelle
             $row_any = $this->database->get_row("SELECT id, status FROM $table WHERE id = %d", [$request_id]);
-            $sql_error = $this->database->wpdb->last_error;
+            $sql_error = $this->database->get_last_error();
             $diag = 'Demande #' . $request_id . ' : ';
             if ($row_any) {
                 $diag .= 'existe avec le statut « ' . ($row_any->status ?: 'VIDE') . ' » (attendu : pending)';
@@ -2025,8 +2025,8 @@ class QR_Kermesse_Admin {
         );
         
         if ($update_result === false) {
-            error_log('QR Kermesse: Erreur SQL lors de la mise à jour de la demande ' . $request_id . ': ' . $this->database->wpdb->last_error);
-            wp_send_json_error(['message' => 'Erreur SQL lors de la mise à jour: ' . $this->database->wpdb->last_error]);
+            error_log('QR Kermesse: Erreur SQL lors de la mise à jour de la demande ' . $request_id . ': ' . $this->database->get_last_error());
+            wp_send_json_error(['message' => 'Erreur SQL lors de la mise à jour: ' . $this->database->get_last_error()]);
         }
         
         // ⚠️ CORRECTION CRITIQUE : Mettre à jour le quota du participant si approuvé
@@ -2041,8 +2041,8 @@ class QR_Kermesse_Admin {
             );
             
             if ($quota_update_result === false) {
-                error_log('QR Kermesse: Erreur SQL lors de la mise à jour du quota participant ' . $existing_request->participant_id . ': ' . $this->database->wpdb->last_error);
-                wp_send_json_error(['message' => 'Erreur lors de la mise à jour du quota: ' . $this->database->wpdb->last_error]);
+                error_log('QR Kermesse: Erreur SQL lors de la mise à jour du quota participant ' . $existing_request->participant_id . ': ' . $this->database->get_last_error());
+                wp_send_json_error(['message' => 'Erreur lors de la mise à jour du quota: ' . $this->database->get_last_error()]);
             }
             
             error_log('QR Kermesse: Quota mis à jour pour participant ' . $existing_request->participant_id . ' : ' . $existing_request->old_quota . ' → ' . $existing_request->new_quota);

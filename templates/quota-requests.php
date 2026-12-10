@@ -342,6 +342,18 @@ jQuery(document).ready(function($) {
     const nonce = '<?php echo wp_create_nonce('qr_kermesse_admin'); ?>';
     
     console.log('QR Kermesse: Configuration AJAX:', { ajaxUrl, nonce });
+
+    // Notification intégrée à la page (remplace alert(), bloqué par Chrome après plusieurs confirmations)
+    function showNotice(message, isError) {
+        const $n = jQuery('#qr-notifications');
+        if ($n.length === 0) {
+            const $target = jQuery('.wrap').first().length ? jQuery('.wrap').first() : jQuery(document.body);
+            $target.prepend('<div id="qr-notifications" style="margin-bottom:15px;padding:0 20px;"></div>');
+        }
+        const cls = isError ? 'notice notice-error' : 'notice notice-success';
+        $n.html('<div class="' + cls + ' is-dismissible"><p>' + message + '</p></div>');
+        console.log('QR Kermesse: ' + (isError ? 'ERREUR' : 'OK') + ': ' + message);
+    }
     
     // Gestion des filtres
     $('#status-filter, #event-filter').on('change', applyFilters);

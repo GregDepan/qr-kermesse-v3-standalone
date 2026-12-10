@@ -50,6 +50,13 @@ class QR_Kermesse_Database {
     /**
      * Obtenir le nom d'une table
      */
+    /**
+     * Dernière erreur SQL (accesseur public — $wpdb est privé)
+     */
+    public function get_last_error() {
+        return $this->wpdb->last_error;
+    }
+    
     public function get_table_name($table) {
         return isset($this->tables[$table]) ? $this->tables[$table] : null;
     }

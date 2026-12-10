@@ -266,10 +266,11 @@ class QR_Kermesse_Participants {
             return [];
         }
         
+        global $wpdb;
         $sql = "SELECT s.*, 
                        u.display_name as scanned_by_name
                 FROM {$this->database->get_table_name('scans')} s
-                LEFT JOIN {$this->database->wpdb->users} u ON s.scanned_by = u.ID
+                LEFT JOIN {$wpdb->users} u ON s.scanned_by = u.ID
                 WHERE s.participant_id = %d
                 ORDER BY s.scanned_at DESC";
         
