@@ -86,9 +86,6 @@ class QR_Kermesse_Admin {
         // Actions AJAX pour la gestion des emails
         add_action('wp_ajax_qr_kermesse_test_email', [$this, 'ajax_test_email']);
         add_action('wp_ajax_qr_kermesse_test_gmail_qr', [$this, 'ajax_test_gmail_qr']);
-        add_action('wp_ajax_qr_kermesse_send_bulk_emails', [$this, 'ajax_send_bulk_emails']);
-        add_action('wp_ajax_qr_kermesse_preview_template', [$this, 'ajax_preview_template']);
-        add_action('wp_ajax_qr_kermesse_dismiss_email_notice', [$this, 'ajax_dismiss_email_notice']);
         
         // Actions AJAX pour la gestion des participants
         add_action('wp_ajax_qr_kermesse_get_participant', [$this, 'ajax_get_participant']);
@@ -103,7 +100,6 @@ class QR_Kermesse_Admin {
         add_action('wp_ajax_qr_kermesse_test_gmail_qr', [$this, 'ajax_test_gmail_qr']);
         
         // Action AJAX pour reset des champs obligatoires
-        add_action('wp_ajax_qr_kermesse_reset_required_fields', [$this, 'ajax_reset_required_fields']);
         
         // Action AJAX pour suppression en masse des participants
         add_action('wp_ajax_qr_kermesse_bulk_delete_participants', [ $this, 'ajax_bulk_delete_participants' ]);
@@ -849,6 +845,121 @@ class QR_Kermesse_Admin {
         exit;
     }
     
+    /**
+     * Suppression en masse de participants (AJAX)
+     */
+    public function ajax_bulk_delete_participants() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => 'Permissions insuffisantes']);
+        }
+
+        $ids = isset($_POST['participant_ids']) ? array_map('intval', (array) $_POST['participant_ids']) : [];
+        $ids = array_filter($ids);
+
+        if (empty($ids)) {
+            wp_send_json_error(['message' => 'Aucun participant sélectionné']);
+        }
+
+        $deleted = 0;
+        $errors = [];
+        foreach ($ids as $pid) {
+            // Nettoyer les données liées
+            $this->database->delete('scans', ['participant_id' => $pid]);
+            $this->database->delete('participant_requests', ['participant_id' => $pid]);
+            $this->database->delete('email_logs', ['participant_id' => $pid]);
+
+            $result = $this->database->delete('participants', ['id' => $pid]);
+            if ($result !== false && $result > 0) {
+                $deleted++;
+            } else {
+                $errors[] = $pid;
+            }
+        }
+
+        if ($deleted > 0 && empty($errors)) {
+            wp_send_json_success(['message' => $deleted . ' participant(s) supprimé(s) avec succès']);
+        } elseif ($deleted > 0) {
+            wp_send_json_success(['message' => $deleted . ' participant(s) supprimé(s), ' . count($errors) . ' échec(s)']);
+        } else {
+            wp_send_json_error(['message' => 'Échec de la suppression : ' . $this->database->get_last_error()]);
+        }
+    }
+    
+    /**
+     * Email de test simple (page config email)
+     */
+    public function ajax_test_email() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+        $to = sanitize_email($_POST['test_email'] ?? '');
+        if (!$to) {
+            wp_send_json_error('Adresse email invalide');
+        }
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
+        $handler = QR_Kermesse_Email::get_instance();
+        $ok = $handler->send_email(
+            $to,
+            'Test - QR Kermesse',
+            '<p>Voici un email de test envoyé par QR Kermesse.</p><p>Si vous lisez ce message, l\'envoi fonctionne. ✓</p>',
+            [],
+            ['max_attempts' => 1]
+        );
+        if (!empty($ok['success'])) {
+            wp_send_json_success(['message' => 'Email de test envoyé avec succès à ' . $to . '. Vérifiez la boîte (et les spams).']);
+        }
+        wp_send_json_error('Échec de l\'envoi : ' . ($ok['error'] ?? 'erreur inconnue'));
+    }
+
+    /**
+     * Email de test avec template + QR code (page config email)
+     */
+    public function ajax_test_gmail_qr() {
+        check_ajax_referer('qr_kermesse_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error('Permissions insuffisantes');
+        }
+        $to = sanitize_email($_POST['test_email'] ?? '');
+        if (!$to) {
+            wp_send_json_error('Adresse email invalide');
+        }
+        $tpl_type = sanitize_key($_POST['template_type'] ?? 'welcome');
+        if (!in_array($tpl_type, ['welcome', 'reminder', 'quota_approved', 'quota_refused'], true)) {
+            $tpl_type = 'welcome';
+        }
+        require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email.php';
+        $handler = QR_Kermesse_Email::get_instance();
+
+        // Participant factice pour le rendu du template
+        $participant = (object) [
+            'id' => 0,
+            'first_name' => 'Test',
+            'name' => 'Participant de test',
+            'email' => $to,
+            'guest_quota' => 2,
+            'qr_code' => 'TEST_' . strtoupper(wp_generate_password(8, false)),
+            'date_start' => current_time('mysql'),
+            'date_end' => date('Y-m-d H:i:s', strtotime(current_time('mysql') . ' +2 hours')),
+            'event_name' => 'Événement de test',
+            'location' => 'Lieu de test',
+            'allow_guests' => 1,
+            'require_approval' => 0,
+        ];
+        $qr = $handler->generate_qr_code_image($participant->qr_code);
+        $qr_image = $qr ? $qr['url'] : '';
+        $modification_link = home_url('/qr-modify?token=test');
+        $body = $handler->process_email_variables(QR_Kermesse_Email_Template::default_body($tpl_type), $participant, $qr_image, $modification_link);
+        $subject = $handler->process_email_variables(QR_Kermesse_Email_Template::default_subject($tpl_type), $participant, $qr_image, $modification_link);
+        $ok = $handler->send_email($to, $subject, $body, [], ['max_attempts' => 1]);
+        if (!empty($ok['success'])) {
+            wp_send_json_success(['message' => 'Email de test (« ' . $tpl_type . ' ») envoyé à ' . $to . '.']);
+        }
+        wp_send_json_error('Échec de l\'envoi : ' . ($ok['error'] ?? 'erreur inconnue'));
+    }
+
     /**
      * Page des participants
      */
