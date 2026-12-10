@@ -530,6 +530,10 @@ jQuery(document).ready(function($) {
                 console.log('QR Kermesse: Réponse AJAX pour ID ' + requestId + ':', response);
                 processed++;
                 if (response.success) {
+                    window.__lastEmailOutcome = {
+                        sent: !!(response.data && response.data.email_sent),
+                        error: (response.data && response.data.email_error) || ''
+                    };
                     if (action === 'delete') {
                         removeRequestRow(requestId);
                     } else {
@@ -547,7 +551,16 @@ jQuery(document).ready(function($) {
                     else if (action === 'reject') actionText = 'rejetées';
                     else if (action === 'delete') actionText = 'supprimées';
                     let message = `${total} demande(s) ${actionText} avec succès.`;
+                    if (action !== 'delete' && window.__lastEmailOutcome) {
+                        if (window.__lastEmailOutcome.sent) {
+                            message += ' Email de confirmation envoyé ✓';
+                        } else {
+                            message += ' ⚠️ Email de confirmation NON envoyé : ' + (window.__lastEmailOutcome.error || 'limite d\'envoi atteinte (1 email/minute) — réessayez dans 1 minute ou utilisez « Renvoyer » depuis la fiche participant');
+                        }
+                    }
                     showNotice(message, false);
+                    // Recharger la page : statuts, boutons et quota affichés à jour
+                    setTimeout(function(){ location.reload(); }, 1800);
                 }
             })
             .fail(function(xhr, status, error) {

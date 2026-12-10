@@ -2080,7 +2080,7 @@ class QR_Kermesse_Admin {
         $quota_type = ($status === 'approved') ? 'quota_approved' : 'quota_refused';
         if (!$this->can_send_email($existing_request->participant_id, $quota_type)) {
             $this->release_email_lock($existing_request->participant_id, 'quota');
-            wp_send_json_error(['message' => 'Un email de ce type a déjà été envoyé récemment à ce participant.']);
+            wp_send_json_error(['message' => 'Demande traitée, mais email de confirmation non envoyé : un email du même type a déjà été envoyé à ce participant il y a moins d\'une minute. Réessayez dans 1 minute ou utilisez « Renvoyer le mail » depuis la fiche participant.']);
         }
         
         try {
