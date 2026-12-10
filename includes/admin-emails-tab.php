@@ -69,7 +69,7 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
         $subject_id = 'qrkermesse_subject_' . $test_type;
         $test_content = wp_kses_post($_POST[$editor_id] ?? '');
         $test_subject = isset($_POST[$subject_id]) ? sanitize_text_field($_POST[$subject_id]) : ($types[$test_type] ?? 'Email');
-        $to = 'fluffaille@gmail.com';
+        $to = get_option('admin_email');
         $headers = ['Content-Type: text/html; charset=UTF-8'];
         // Récupérer le premier participant
         $participant = $wpdb->get_row("SELECT * FROM {$wpdb->prefix}qr_kermesse_participants ORDER BY id ASC LIMIT 1");
@@ -115,7 +115,7 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
         }
         $sent = wp_mail($to, $test_subject, $test_content, $headers);
         if ($sent) {
-            echo '<div class="notice notice-success is-dismissible"><p>Mail de test envoyé à fluffaille@gmail.com.</p></div>';
+            echo '<div class="notice notice-success is-dismissible"><p>Mail de test envoyé à l adresse admin du site.</p></div>';
         } else {
             echo '<div class="notice notice-error is-dismissible"><p>Erreur lors de l\'envoi du mail de test.</p></div>';
         }
@@ -338,7 +338,7 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
     echo '<p><button class="button button-primary">💾 Sauvegarder les templates</button></p>';
     // Bouton de test temporaire
     echo '<div style="margin-top:10px;">';
-    echo '<label for="qrkermesse_test_email_type"><b>Envoyer un mail de test à fluffaille@gmail.com :</b></label> ';
+    echo '<label for="qrkermesse_test_email_type"><b>Envoyer un mail de test à l adresse admin du site :</b></label> ';
     echo '<select name="qrkermesse_test_email_type" id="qrkermesse_test_email_type">';
     foreach ($types as $type => $label) {
         echo '<option value="' . esc_attr($type) . '">' . esc_html($label) . '</option>';
