@@ -1999,7 +1999,18 @@ class QR_Kermesse_Admin {
         );
         
         if (!$existing_request) {
-            wp_send_json_error(['message' => 'Demande introuvable ou déjà traitée (ID: ' . $request_id . ')']);
+            // Diagnostic v3.0.13 : dire si la demande existe et son statut réel + erreur SQL éventuelle
+            $row_any = $this->database->get_row("SELECT id, status FROM $table WHERE id = %d", [$request_id]);
+            $sql_error = $this->database->wpdb->last_error;
+            $diag = 'Demande #' . $request_id . ' : ';
+            if ($row_any) {
+                $diag .= 'existe avec le statut « ' . ($row_any->status ?: 'VIDE') . ' » (attendu : pending)';
+            } else {
+                $diag .= 'introuvable dans la table';
+            }
+            if ($sql_error) { $diag .= ' — erreur SQL : ' . $sql_error; }
+            error_log('QR Kermesse AJAX: ' . $diag);
+            wp_send_json_error(['message' => $diag]);
         }
         
         // Mettre à jour le statut de la demande

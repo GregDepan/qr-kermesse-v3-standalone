@@ -382,7 +382,7 @@ jQuery(document).ready(function($) {
             selectedIds.push($(this).val());
         });
         if (!action || selectedIds.length === 0) {
-            alert('Veuillez sélectionner une action et au moins une demande.');
+            showNotice('Veuillez sélectionner une action et au moins une demande.', true);
             return;
         }
         let actionText = '';
@@ -525,6 +525,7 @@ jQuery(document).ready(function($) {
                     }
                 } else {
                     console.error('QR Kermesse: Erreur lors du traitement:', response.data);
+                    showNotice('Erreur pour la demande #' + requestId + ' : ' + (typeof response.data === 'object' && response.data !== null ? (response.data.message || JSON.stringify(response.data)) : response.data), true);
                 }
                 if (processed === total) {
                     $('.approve-request, .reject-request, .delete-request, #apply-bulk').prop('disabled', false);
@@ -534,7 +535,7 @@ jQuery(document).ready(function($) {
                     else if (action === 'reject') actionText = 'rejetées';
                     else if (action === 'delete') actionText = 'supprimées';
                     let message = `${total} demande(s) ${actionText} avec succès.`;
-                    alert(message);
+                    showNotice(message, false);
                 }
             })
             .fail(function(xhr, status, error) {
@@ -542,7 +543,7 @@ jQuery(document).ready(function($) {
                 processed++;
                 if (processed === total) {
                     $('.approve-request, .reject-request, .delete-request, #apply-bulk').prop('disabled', false);
-                    alert('Erreur lors du traitement de certaines demandes.');
+                    showNotice('Erreur lors du traitement de certaines demandes — détail dans la console (F12).', true);
                 }
             });
         });
