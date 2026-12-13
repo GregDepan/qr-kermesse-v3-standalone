@@ -246,6 +246,42 @@ $page_title = $is_edit ? 'Modifier l\'événement' : 'Créer un événement';
                     </div>
                 </div>
             </div>
+
+        <div class="qr-kermesse-form-section">
+            <h3>Auto-inscription des parents</h3>
+            <p>Définissez si les parents peuvent s'inscrire eux-mêmes avec un code d'inscription distribué par l'école</p>
+
+            <div class="qr-kermesse-form-grid">
+                <div class="qr-kermesse-form-group qr-kermesse-col-full">
+                    <div class="qr-kermesse-toggle-group">
+                        <label class="qr-kermesse-toggle">
+                            <input type="checkbox" 
+                                   id="auto-inscription" 
+                                   name="auto_inscription" 
+                                   value="1" 
+                                   <?php echo ($event && !empty($event->auto_inscription)) ? 'checked' : ''; ?>>
+                            <span class="qr-kermesse-toggle-slider"></span>
+                        </label>
+                        <div class="qr-kermesse-toggle-content">
+                            <span class="qr-kermesse-toggle-title">Activer l'auto-inscription par code d'invitation</span>
+                            <span class="qr-kermesse-toggle-description">Si activé, les parents s'inscrivent via une adresse du type ?inscription_kermesse=CODE. Aucun code ne fonctionne tant que cette case n'est pas cochée.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="qr-kermesse-form-group qr-kermesse-col-full">
+                    <label for="inscription-deadline" class="qr-kermesse-label">
+                        <span class="qr-kermesse-label-text">Date limite d'inscription (optionnel)</span>
+                    </label>
+                    <input type="datetime-local" 
+                           id="inscription-deadline" 
+                           name="inscription_deadline" 
+                           class="qr-kermesse-input"
+                    value="<?php echo esc_attr($event && !empty($event->inscription_deadline) ? date('Y-m-d\TH:i', strtotime($event->inscription_deadline)) : ''); ?>">
+                    <span class="qr-kermesse-help-text">Après cette date, les inscriptions par code sont refusées</span>
+                </div>
+            </div>
+        </div>
         </div>
 
         <!-- Section champs obligatoires -->

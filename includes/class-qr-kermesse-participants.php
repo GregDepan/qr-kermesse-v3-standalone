@@ -51,6 +51,8 @@ class QR_Kermesse_Participants {
             'address' => sanitize_textarea_field($data['address'] ?? ''),
             'postal_code' => sanitize_text_field($data['postal_code'] ?? ''),
             'city' => sanitize_text_field($data['city'] ?? ''),
+            'school' => sanitize_text_field($data['school'] ?? ''),
+            'class_name' => sanitize_text_field($data['class_name'] ?? ''),
             'status' => 'registered',
             'guest_quota' => intval($data['guest_quota'] ?? 0),
             'qr_code' => $this->generate_qr_code(),

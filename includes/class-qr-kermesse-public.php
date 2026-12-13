@@ -74,6 +74,11 @@ class QR_Kermesse_Public {
         if ($this->is_scanner_page()) {
             $this->handle_scanner_page();
         }
+        
+        // Gestion de l'auto-inscription par code d'invitation
+        if (isset($_GET['inscription_kermesse'])) {
+            $this->handle_self_registration();
+        }
     }
     
     /**
@@ -2144,5 +2149,348 @@ class QR_Kermesse_Public {
         }
         error_log('QR Kermesse: Résultats trouvés = ' . count($results));
         wp_send_json_success(['results' => $results]);
+    }
+    
+    /**
+     * Auto-inscription des parents via code d'invitation
+     * URL : ?inscription_kermesse=CODE (GET = formulaire, POST = traitement)
+     */
+    public function handle_self_registration() {
+        if (!$this->database) {
+            wp_die('Service momentanément indisponible. Veuillez réessayer plus tard.');
+        }
+        
+        // Protection anti-abus : 5 tentatives / 10 minutes par IP
+        if (!QR_Kermesse_Security::get_instance()->rate_limit('self_register', 5, 600)) {
+            wp_die('Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer.');
+        }
+        
+        $code_input = strtoupper(sanitize_text_field($_GET['inscription_kermesse'] ?? ''));
+        if (empty($code_input)) {
+            wp_die('Code d\'inscription manquant.');
+        }
+        
+        // POST : traitement de l'inscription
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['inscription_submit'])) {
+            $this->process_self_registration($code_input);
+            exit;
+        }
+        
+        // GET : affichage du formulaire
+        $code_row = $this->get_registration_code($code_input);
+        if (!$code_row) {
+            wp_die('Code d\'inscription inconnu ou invalide. Veuillez vérifier le code communiqué par l\'école.');
+        }
+        
+        $event = $this->get_event_for_registration($code_row);
+        if (!$event || !$this->is_event_open_for_registration($event)) {
+            wp_die('Les inscriptions ne sont pas ouvertes pour cet événement.');
+        }
+        
+        $this->display_self_registration_form($code_row, $event);
+        exit;
+    }
+    
+    /**
+     * Récupérer un code d'inscription valide (actif, non expiré, non épuisé)
+     */
+    private function get_registration_code($code) {
+        return $this->database->get_row(
+            "SELECT * FROM {$this->database->get_table_name('registration_codes')}
+             WHERE UPPER(code) = %s AND active = 1
+             AND (expires_at IS NULL OR expires_at > NOW())
+             AND used_count < max_uses",
+            [$code]
+        );
+    }
+    
+    /**
+     * Récupérer l'événement lié à un code d'inscription
+     */
+    private function get_event_for_registration($code_row) {
+        return $this->database->get_row(
+            "SELECT * FROM {$this->database->get_table_name('events')} WHERE id = %d",
+            [$code_row->event_id]
+        );
+    }
+    
+    /**
+     * Vérifier que l'événement accepte l'auto-inscription
+     */
+    private function is_event_open_for_registration($event) {
+        if (!$event) {
+            return false;
+        }
+        // Événement actif (date de fin non passée)
+        if (strtotime($event->date_end) < time()) {
+            return false;
+        }
+        // Auto-inscription activée
+        if (empty($event->auto_inscription)) {
+            return false;
+        }
+        // Date limite d'inscription non dépassée
+        if (!empty($event->inscription_deadline) && strtotime($event->inscription_deadline) < time()) {
+            return false;
+        }
+        return true;
+    }
+    
+    /**
+     * Traiter la soumission du formulaire d'auto-inscription
+     */
+    private function process_self_registration($code_input) {
+        // Honeypot : les bots remplissent le champ caché
+        if (!empty($_POST['website_url'])) {
+            wp_die('Une erreur est survenue. Veuillez réessayer.');
+        }
+        
+        // Token de formulaire à usage unique (15 min)
+        $form_token = sanitize_text_field($_POST['form_token'] ?? '');
+        $token_key = 'qrk_reg_token_' . $form_token;
+        if (empty($form_token) || !get_transient($token_key)) {
+            wp_die('Formulaire expiré. Veuillez recharger la page et réessayer.');
+        }
+        delete_transient($token_key); // usage unique
+        
+        // Le code doit toujours être valide au moment de la soumission
+        $code_row = $this->get_registration_code($code_input);
+        if (!$code_row) {
+            wp_die('Ce code d\'inscription n\'est plus utilisable (invalide, expiré ou épuisé).');
+        }
+        
+        $event = $this->get_event_for_registration($code_row);
+        if (!$this->is_event_open_for_registration($event)) {
+            wp_die('Les inscriptions ne sont pas ouvertes (ou plus ouvertes) pour cet événement.');
+        }
+        
+        // Champs du formulaire
+        $first_name = sanitize_text_field($_POST['child_first_name'] ?? '');
+        $last_name = sanitize_text_field($_POST['child_last_name'] ?? '');
+        $class_name = sanitize_text_field($_POST['class_name'] ?? '');
+        $guests = max(0, min(10, intval($_POST['guests'] ?? 0)));
+        $email = sanitize_email($_POST['email'] ?? '');
+        $email_confirm = sanitize_email($_POST['email_confirm'] ?? '');
+        $consent = isset($_POST['rgpd_consent']);
+        
+        if ($first_name === '' || $last_name === '') {
+            wp_die('Le prénom et le nom de l\'enfant sont obligatoires.');
+        }
+        if (mb_strlen($class_name) > 50) {
+            $class_name = mb_substr($class_name, 0, 50);
+        }
+        if (!$email || !is_email($email)) {
+            wp_die('Veuillez saisir une adresse email valide.');
+        }
+        if (strtolower($email) !== strtolower($email_confirm)) {
+            wp_die('Les deux adresses email ne correspondent pas.');
+        }
+        if (!$consent) {
+            wp_die('Le consentement pour le traitement des données est obligatoire.');
+        }
+        
+        // Email unique sur l'événement (pas de levée d'unicité SQL)
+        $existing = $this->database->get_var(
+            "SELECT id FROM {$this->database->get_table_name('participants')} WHERE event_id = %d AND email = %s",
+            [$code_row->event_id, $email]
+        );
+        if ($existing) {
+            wp_die('Un accès existe déjà avec cet email — utilisez le lien de modification reçu par email.');
+        }
+        
+        // Incrément atomique du compteur du code (protection contre les courses)
+        $affected = $this->database->update_with_count_guard(
+            'registration_codes',
+            'used_count',
+            'id = %d AND used_count < max_uses AND active = 1',
+            [$code_row->id]
+        );
+        if ($affected <= 0) {
+            wp_die('Ce code d\'inscription n\'est plus utilisable (invalide, expiré ou épuisé).');
+        }
+        
+        // Création du participant
+        $security = QR_Kermesse_Security::get_instance();
+        $participant_data = [
+            'event_id' => intval($code_row->event_id),
+            'name' => $last_name,
+            'first_name' => $first_name,
+            'email' => $email,
+            'school' => $code_row->label,
+            'class_name' => $class_name,
+            'status' => 'registered',
+            'guest_quota' => $guests,
+            'qr_code' => $security->generate_unique_qr_code('QRK', 10),
+            'modification_token' => $security->generate_secure_token(32),
+            'token_expires_at' => date('Y-m-d H:i:s', strtotime('+1 year')),
+            'source' => 'self',
+            'created_at' => current_time('mysql'),
+            'updated_at' => current_time('mysql')
+        ];
+        
+        $participant_id = $this->database->insert('participants', $participant_data);
+        if (!$participant_id) {
+            error_log('QR Kermesse: Échec insertion auto-inscription - ' . $this->database->get_last_error());
+            wp_die('Une erreur est survenue lors de l\'enregistrement. Veuillez contacter l\'organisateur.');
+        }
+        
+        // Envoi de l'email de bienvenue avec QR code
+        $email_sent = false;
+        if (class_exists('QR_Kermesse_Email')) {
+            try {
+                $result = QR_Kermesse_Email::get_instance()->send_qr_code_email($participant_id);
+                $email_sent = !empty($result['success']);
+            } catch (Exception $e) {
+                error_log('QR Kermesse: Exception envoi email auto-inscription - ' . $e->getMessage());
+            }
+        }
+        
+        $this->display_self_registration_confirmation($participant_data, $event, $guests, $email_sent);
+    }
+    
+    /**
+     * Afficher le formulaire d'auto-inscription
+     */
+    private function display_self_registration_form($code_row, $event) {
+        $form_token = wp_generate_password(20, false, false);
+        set_transient('qrk_reg_token_' . $form_token, 1, 15 * MINUTE_IN_SECONDS);
+        $self_url = esc_url(add_query_arg('inscription_kermesse', $code_row->code, home_url('/')));
+        ?>
+        <!DOCTYPE html>
+        <html <?php language_attributes(); ?>>
+        <head>
+            <meta charset="<?php bloginfo('charset'); ?>">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Inscription - <?php echo esc_html($event->name); ?></title>
+            <style>
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+                       background: #f0f2f5; color: #333; line-height: 1.6; padding: 20px; }
+                .container { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 10px;
+                             box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 30px; }
+                h1 { font-size: 1.4em; margin-bottom: 5px; color: #222; }
+                .event-name { color: #0073aa; font-weight: 600; margin-bottom: 20px; }
+                .form-group { margin-bottom: 16px; }
+                label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.95em; }
+                input[type=text], input[type=email], input[type=number] {
+                    width: 100%; padding: 10px 12px; border: 1px solid #ccd0d4; border-radius: 5px; font-size: 15px; }
+                input:focus { outline: none; border-color: #0073aa; box-shadow: 0 0 0 2px rgba(0,115,170,0.15); }
+                .btn { display: inline-block; background: #0073aa; color: #fff; border: none; padding: 12px 24px;
+                       border-radius: 5px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; }
+                .btn:hover { background: #005e8d; }
+                .hp-field { position: absolute; left: -9999px; height: 0; overflow: hidden; }
+                .rgpd-box { background: #f6f8fa; border-left: 4px solid #0073aa; padding: 12px 15px;
+                            margin: 18px 0; font-size: 0.88em; color: #555; border-radius: 0 5px 5px 0; }
+                .code-display { font-size: 0.9em; color: #777; margin-bottom: 20px; }
+                @media (max-width: 480px) { .container { padding: 20px; } }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>Inscription à la kermesse</h1>
+                <p class="event-name"><?php echo esc_html($event->name); ?></p>
+                <p class="code-display">Code d'inscription : <strong><?php echo esc_html($code_row->code); ?></strong><?php if ($code_row->label): ?> — <?php echo esc_html($code_row->label); ?><?php endif; ?></p>
+                
+                <form method="post" action="<?php echo esc_url($self_url); ?>">
+                    <input type="hidden" name="form_token" value="<?php echo esc_attr($form_token); ?>">
+                    
+                    <div class="form-group">
+                        <label for="child-first-name">Prénom de l'enfant</label>
+                        <input type="text" id="child-first-name" name="child_first_name" required maxlength="100">
+                    </div>
+                    <div class="form-group">
+                        <label for="child-last-name">Nom de l'enfant</label>
+                        <input type="text" id="child-last-name" name="child_last_name" required maxlength="100">
+                    </div>
+                    <div class="form-group">
+                        <label for="class-name">Classe</label>
+                        <input type="text" id="class-name" name="class_name" maxlength="50" placeholder="Ex : CE2 A">
+                    </div>
+                    <div class="form-group">
+                        <label for="guests">Nombre d'invités (0 à 10)</label>
+                        <input type="number" id="guests" name="guests" value="0" min="0" max="10">
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Votre adresse email</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email-confirm">Confirmez votre adresse email</label>
+                        <input type="email" id="email-confirm" name="email_confirm" required>
+                    </div>
+                    
+                    <div class="rgpd-box">
+                        <label style="font-weight:400;">
+                            <input type="checkbox" name="rgpd_consent" value="1" required>
+                            J'accepte que les informations saisies (nom et prénom de l'enfant, classe, adresse email,
+                            nombre d'invités) soient utilisées uniquement pour la gestion de l'accès à la kermesse.
+                        </label>
+                        <p style="margin-top:8px;">Vous pouvez demander la suppression de vos données à tout moment
+                        auprès de l'organisateur : <?php echo esc_html(get_bloginfo('admin_email')); ?>.</p>
+                    </div>
+                    
+                    <div class="hp-field" aria-hidden="true">
+                        <label>Ne pas remplir ce champ</label>
+                        <input type="text" name="website_url" tabindex="-1" autocomplete="off">
+                    </div>
+                    
+                    <button type="submit" name="inscription_submit" value="1" class="btn">Valider l'inscription</button>
+                </form>
+            </div>
+        </body>
+        </html>
+        <?php
+    }
+    
+    /**
+     * Afficher la page de confirmation d'auto-inscription
+     */
+    private function display_self_registration_confirmation($participant_data, $event, $guests, $email_sent) {
+        ?>
+        <!DOCTYPE html>
+        <html <?php language_attributes(); ?>>
+        <head>
+            <meta charset="<?php bloginfo('charset'); ?>">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Inscription confirmée - <?php echo esc_html($event->name); ?></title>
+            <style>
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+                       background: #f0f2f5; color: #333; line-height: 1.6; padding: 20px; }
+                .container { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 10px;
+                             box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 30px; }
+                h1 { font-size: 1.4em; margin-bottom: 15px; color: #00a32a; }
+                .recap { background: #f6f8fa; border-radius: 6px; padding: 15px 18px; margin-bottom: 18px; }
+                .recap p { margin: 4px 0; }
+                .note { font-size: 0.92em; color: #555; }
+                .warning { background: #fff3cd; border-left: 4px solid #dba617; padding: 12px 15px;
+                           margin-top: 15px; font-size: 0.92em; color: #664d03; border-radius: 0 5px 5px 0; }
+                @media (max-width: 480px) { .container { padding: 20px; } }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>✔ Inscription enregistrée</h1>
+                <div class="recap">
+                    <p><strong>Enfant :</strong> <?php echo esc_html($participant_data['first_name'] . ' ' . $participant_data['name']); ?></p>
+                    <p><strong>Événement :</strong> <?php echo esc_html($event->name); ?></p>
+                    <?php if (!empty($participant_data['school'])): ?>
+                        <p><strong>École :</strong> <?php echo esc_html($participant_data['school']); ?></p>
+                    <?php endif; ?>
+                    <p><strong>Invités :</strong> <?php echo esc_html($guests); ?></p>
+                </div>
+                <?php if ($email_sent): ?>
+                    <p class="note">Votre QR code d'entrée vient de vous être envoyé par email.
+                    Vérifiez vos emails (et votre dossier de courriers indésirables).
+                    Conservez ce message : il contient le lien permettant de modifier vos informations.</p>
+                <?php else: ?>
+                    <p class="note">Votre inscription est enregistrée, mais l'envoi de l'email a échoué.
+                    Veuillez contacter l'organisateur pour recevoir votre QR code d'entrée.</p>
+                    <div class="warning">Contact : <?php echo esc_html(get_bloginfo('admin_email')); ?></div>
+                <?php endif; ?>
+            </div>
+        </body>
+        </html>
+        <?php
     }
 }

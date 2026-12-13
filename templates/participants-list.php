@@ -190,6 +190,7 @@ if (class_exists('QR_Kermesse_Participants')) {
                     <tr>
                         <th><input type="checkbox" id="select-all"></th>
                         <th>Participant</th>
+                        <th>Source</th>
                         <th>Contact</th>
                         <th>Statut</th>
                         <th>Quota</th>
@@ -208,7 +209,13 @@ if (class_exists('QR_Kermesse_Participants')) {
                                 <?php if ($participant->first_name): ?>
                                     <div class="participant-firstname"><?php echo esc_html($participant->first_name); ?></div>
                                 <?php endif; ?>
+                                <?php if (!empty($participant->school) || !empty($participant->class_name)): ?>
+                                    <div class="participant-school"><?php echo esc_html(trim($participant->school . ' - ' . $participant->class_name, ' -')); ?></div>
+                                <?php endif; ?>
                             </div>
+                        </td>
+                        <td>
+                            <?php echo (isset($participant->source) && $participant->source === 'self') ? 'Self' : 'Admin'; ?>
                         </td>
                         <td>
                             <div class="contact-info">

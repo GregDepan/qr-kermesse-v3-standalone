@@ -33,7 +33,8 @@ class QR_Kermesse_Database {
             'email_logs' => $wpdb->prefix . 'qr_kermesse_email_logs',
             'email_templates' => $wpdb->prefix . 'qr_kermesse_email_templates',
             'participant_requests' => $wpdb->prefix . 'qr_kermesse_participant_requests',
-            'event_settings' => $wpdb->prefix . 'qr_kermesse_event_settings'
+            'event_settings' => $wpdb->prefix . 'qr_kermesse_event_settings',
+            'registration_codes' => $wpdb->prefix . 'qr_kermesse_registration_codes'
         ];
         
         // NE PAS appeler update_database_structure dans le constructeur
@@ -90,6 +91,8 @@ class QR_Kermesse_Database {
             allow_guests tinyint(1) DEFAULT 0,
             default_guest_quota int(11) DEFAULT 0,
             require_approval tinyint(1) DEFAULT 1,
+            auto_inscription tinyint(1) DEFAULT 0,
+            inscription_deadline datetime NULL,
             created_at timestamp DEFAULT CURRENT_TIMESTAMP,
             updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
@@ -120,6 +123,9 @@ class QR_Kermesse_Database {
             qr_code varchar(255) NOT NULL,
             modification_token varchar(255),
             token_expires_at datetime,
+            school varchar(255) NULL,
+            class_name varchar(50) NULL,
+            source varchar(20) DEFAULT 'admin',
             email_sent tinyint(1) DEFAULT 0,
             email_sent_at timestamp NULL,
             email_bounce_count int(11) DEFAULT 0,
@@ -259,6 +265,30 @@ class QR_Kermesse_Database {
             $tables_created[] = 'participant_requests';
         }
 
+        // Table des codes d'inscription (auto-inscription des parents)
+        $sql_registration_codes = "CREATE TABLE {$this->tables['registration_codes']} (
+            id int(11) NOT NULL AUTO_INCREMENT,
+            event_id int(11) NOT NULL,
+            code varchar(32) NOT NULL,
+            label varchar(255) NULL,
+            max_uses int(11) DEFAULT 1,
+            used_count int(11) DEFAULT 0,
+            active tinyint(1) DEFAULT 1,
+            expires_at datetime NULL,
+            created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+            updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY event_id (event_id),
+            UNIQUE KEY unique_code (code(32))
+        ) $charset_collate;";
+
+        $result = dbDelta($sql_registration_codes);
+        if (!empty($wpdb->last_error)) {
+            $errors[] = 'registration_codes: ' . $wpdb->last_error;
+        } else {
+            $tables_created[] = 'registration_codes';
+        }
+
         // Table des paramètres d'événements
         $sql_settings = "CREATE TABLE {$this->tables['event_settings']} (
             id int(11) NOT NULL AUTO_INCREMENT,
@@ -389,6 +419,39 @@ class QR_Kermesse_Database {
     }
     
     /**
+     * Générer un code d'inscription sécurisé (12 caractères, MAJUSCULES,
+     * sans caractères ambigus 0/O/1/l/I)
+     */
+    public function generate_secure_token($length = 12) {
+        $length = max(4, min(32, intval($length)));
+        $alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sans 0/O/1/L/I
+        $code = '';
+        for ($i = 0; $i < $length; $i++) {
+            $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+        }
+        return $code;
+    }
+    
+    /**
+     * UPDATE atomique avec garde (ex: used_count + 1 WHERE used_count < max_uses AND active = 1).
+     * Retourne le nombre de lignes affectées (0 = garde non satisfaite).
+     */
+    public function update_with_count_guard($table, $field, $where_sql, $params = []) {
+        $table_name = $this->get_table_name($table);
+        if (!$table_name || !preg_match('/^[a-z_]+$/', $field) || empty($where_sql)) {
+            return 0;
+        }
+        
+        $query = "UPDATE {$table_name} SET {$field} = {$field} + 1 WHERE {$where_sql}";
+        if (!empty($params)) {
+            $query = $this->wpdb->prepare($query, $params);
+        }
+        
+        $this->wpdb->query($query);
+        return (int) $this->wpdb->rows_affected;
+    }
+    
+    /**
      * Nettoyer les tokens expirés
      */
     public function cleanup_expired_tokens() {
@@ -467,6 +530,58 @@ class QR_Kermesse_Database {
             }
             
             update_option('qr_kermesse_db_version', '3.2.0');
+        }
+
+        // Migration 3.3.0 : auto-inscription par code d'invitation
+        if (version_compare($current_version, '3.3.0', '<')) {
+            // Ajouter les champs auto-inscription à la table events
+            $events_table = $this->tables['events'];
+            $events_columns = $this->wpdb->get_col("DESCRIBE {$events_table}");
+
+            if (!in_array('auto_inscription', $events_columns)) {
+                $this->wpdb->query("ALTER TABLE {$events_table} ADD COLUMN auto_inscription tinyint(1) DEFAULT 0 AFTER require_approval");
+            }
+            if (!in_array('inscription_deadline', $events_columns)) {
+                $this->wpdb->query("ALTER TABLE {$events_table} ADD COLUMN inscription_deadline datetime NULL AFTER auto_inscription");
+            }
+
+            // Ajouter school / class_name / source à la table participants
+            $participants_table = $this->tables['participants'];
+            $participants_columns = $this->wpdb->get_col("DESCRIBE {$participants_table}");
+
+            if (!in_array('school', $participants_columns)) {
+                $this->wpdb->query("ALTER TABLE {$participants_table} ADD COLUMN school varchar(255) NULL AFTER city");
+            }
+            if (!in_array('class_name', $participants_columns)) {
+                $this->wpdb->query("ALTER TABLE {$participants_table} ADD COLUMN class_name varchar(50) NULL AFTER school");
+            }
+            if (!in_array('source', $participants_columns)) {
+                $this->wpdb->query("ALTER TABLE {$participants_table} ADD COLUMN source varchar(20) DEFAULT 'admin' AFTER class_name");
+            }
+
+            // Créer la table des codes d'inscription si nécessaire (sans DROP)
+            if ($this->wpdb->get_var("SHOW TABLES LIKE '{$this->tables['registration_codes']}'") !== $this->tables['registration_codes']) {
+                require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+                $charset_collate = $this->wpdb->get_charset_collate();
+                $sql_codes = "CREATE TABLE {$this->tables['registration_codes']} (
+                    id int(11) NOT NULL AUTO_INCREMENT,
+                    event_id int(11) NOT NULL,
+                    code varchar(32) NOT NULL,
+                    label varchar(255) NULL,
+                    max_uses int(11) DEFAULT 1,
+                    used_count int(11) DEFAULT 0,
+                    active tinyint(1) DEFAULT 1,
+                    expires_at datetime NULL,
+                    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+                    updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    PRIMARY KEY (id),
+                    KEY event_id (event_id),
+                    UNIQUE KEY unique_code (code(32))
+                ) $charset_collate;";
+                dbDelta($sql_codes);
+            }
+
+            update_option('qr_kermesse_db_version', '3.3.0');
         }
     }
 

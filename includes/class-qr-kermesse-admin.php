@@ -181,6 +181,15 @@ class QR_Kermesse_Admin {
             'qr-kermesse-participants',
             [$this, 'participants_page']
         );
+
+        add_submenu_page(
+            'qr-kermesse',
+            'Codes d\'inscription',
+            'Codes d\'inscription',
+            'manage_options',
+            'qr-kermesse-codes',
+            [$this, 'codes_page']
+        );
         
         add_submenu_page(
             'qr-kermesse',
@@ -726,6 +735,8 @@ class QR_Kermesse_Admin {
             'allow_guests' => isset($_POST['allow_guests']) ? 1 : 0,
             'default_guest_quota' => intval($_POST['default_guest_quota'] ?? 0),
             'require_approval' => isset($_POST['require_approval']) ? 1 : 0,
+            'auto_inscription' => isset($_POST['auto_inscription']) ? 1 : 0,
+            'inscription_deadline' => !empty($_POST['inscription_deadline']) ? sanitize_text_field($_POST['inscription_deadline']) : null,
         ];
         
         // Validation des dates
@@ -2377,6 +2388,252 @@ class QR_Kermesse_Admin {
         
         // Utiliser le générateur PDF
         QR_Kermesse_PDF_Generator::generate_participants_pdf($participants, $filename);
+    }
+    
+    /**
+     * Page 'Codes d'inscription' : génération et gestion des codes
+     * d'invitation pour l'auto-inscription des parents.
+     */
+    public function codes_page() {
+        if (!current_user_can('manage_options')) {
+            wp_die('Permissions insuffisantes');
+        }
+        
+        $database = QR_Kermesse_Database::get_instance();
+        $database->update_database_structure();
+        
+        $messages = [];
+        $errors = [];
+        
+        // Traitement des actions POST
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $action = sanitize_text_field($_POST['codes_action'] ?? '');
+            
+            if (!wp_verify_nonce($_POST['qr_kermesse_codes_nonce'] ?? '', 'qr_kermesse_codes')) {
+                $errors[] = 'Erreur de sécurité (nonce invalide).';
+            } else {
+                switch ($action) {
+                    case 'generate':
+                        $event_id = intval($_POST['event_id'] ?? 0);
+                        $count = max(1, min(50, intval($_POST['count'] ?? 1)));
+                        $max_uses = max(1, min(1000, intval($_POST['max_uses'] ?? 1)));
+                        $label = sanitize_text_field($_POST['label'] ?? '');
+                        $expires_at = !empty($_POST['expires_at']) ? sanitize_text_field($_POST['expires_at']) : null;
+                        
+                        if (!$event_id) {
+                            $errors[] = 'Veuillez sélectionner un événement.';
+                        } else {
+                            $created = 0;
+                            for ($i = 0; $i < $count; $i++) {
+                                $code = $database->generate_secure_token(12);
+                                // Garantir l'unicité du code
+                                $attempts = 0;
+                                while ($attempts < 5 && $database->get_var(
+                                    "SELECT id FROM {$database->get_table_name('registration_codes')} WHERE code = %s",
+                                    [$code]
+                                )) {
+                                    $code = $database->generate_secure_token(12);
+                                    $attempts++;
+                                }
+                                
+                                $inserted = $database->insert('registration_codes', [
+                                    'event_id' => $event_id,
+                                    'code' => $code,
+                                    'label' => $label,
+                                    'max_uses' => $max_uses,
+                                    'used_count' => 0,
+                                    'active' => 1,
+                                    'expires_at' => $expires_at,
+                                    'created_at' => current_time('mysql'),
+                                    'updated_at' => current_time('mysql')
+                                ]);
+                                if ($inserted) {
+                                    $created++;
+                                }
+                            }
+                            if ($created > 0) {
+                                $messages[] = sprintf('%d code(s) d\'inscription généré(s).', $created);
+                            } else {
+                                $errors[] = 'Aucun code n\'a pu être généré.';
+                            }
+                        }
+                        break;
+                    
+                    case 'toggle':
+                        $code_id = intval($_POST['code_id'] ?? 0);
+                        $current = $database->get_row(
+                            "SELECT id, active FROM {$database->get_table_name('registration_codes')} WHERE id = %d",
+                            [$code_id]
+                        );
+                        if ($current) {
+                            $database->update('registration_codes',
+                                ['active' => $current->active ? 0 : 1, 'updated_at' => current_time('mysql')],
+                                ['id' => $code_id]
+                            );
+                            $messages[] = $current->active ? 'Code désactivé.' : 'Code activé.';
+                        }
+                        break;
+                    
+                    case 'delete':
+                        $code_id = intval($_POST['code_id'] ?? 0);
+                        if ($database->delete('registration_codes', ['id' => $code_id])) {
+                            $messages[] = 'Code supprimé.';
+                        } else {
+                            $errors[] = 'Suppression impossible.';
+                        }
+                        break;
+                }
+            }
+        }
+        
+        // Sélecteur d'événement
+        $selected_event = isset($_GET['event_id']) ? intval($_GET['event_id']) : 0;
+        $events = $database->get_results(
+            "SELECT id, name, date_start, auto_inscription, inscription_deadline
+             FROM {$database->get_table_name('events')}
+             ORDER BY id DESC
+             LIMIT 200"
+        );
+        
+        $codes = [];
+        if ($selected_event) {
+            $codes = $database->get_results(
+                "SELECT * FROM {$database->get_table_name('registration_codes')}
+                 WHERE event_id = %d
+                 ORDER BY id DESC
+                 LIMIT 500",
+                [$selected_event]
+            );
+        }
+        
+        $codes_url = admin_url('admin.php?page=qr-kermesse-codes');
+        ?>
+        <div class="wrap">
+            <h1>Codes d'inscription</h1>
+            <p>Les codes d'inscription permettent aux parents de s'inscrire eux-mêmes via l'adresse
+               <code><?php echo esc_url(home_url('/?inscription_kermesse=CODE')); ?></code>.</p>
+            
+            <?php foreach ($messages as $msg): ?>
+                <div class="notice notice-success is-dismissible"><p><?php echo esc_html($msg); ?></p></div>
+            <?php endforeach; ?>
+            <?php foreach ($errors as $err): ?>
+                <div class="notice notice-error is-dismissible"><p><?php echo esc_html($err); ?></p></div>
+            <?php endforeach; ?>
+            
+            <form method="get">
+                <input type="hidden" name="page" value="qr-kermesse-codes">
+                <label for="event-select"><strong>Événement :</strong></label>
+                <select id="event-select" name="event_id" onchange="this.form.submit()">
+                    <option value="0">— Choisir un événement —</option>
+                    <?php foreach ($events as $ev): ?>
+                        <option value="<?php echo esc_attr($ev->id); ?>" <?php selected($selected_event, $ev->id); ?>>
+                            <?php echo esc_html('#' . $ev->id . ' — ' . $ev->name); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </form>
+            
+            <?php if ($selected_event): ?>
+            <h2>Générer des codes</h2>
+            <form method="post" style="background:#fff;border:1px solid #ccd0d4;padding:15px;max-width:900px;">
+                <?php wp_nonce_field('qr_kermesse_codes', 'qr_kermesse_codes_nonce'); ?>
+                <input type="hidden" name="codes_action" value="generate">
+                <input type="hidden" name="event_id" value="<?php echo esc_attr($selected_event); ?>">
+                <table class="form-table">
+                    <tr>
+                        <th><label for="codes-count">Nombre de codes</label></th>
+                        <td><input type="number" id="codes-count" name="count" value="1" min="1" max="50" class="small-text"> (1 à 50)</td>
+                    </tr>
+                    <tr>
+                        <th><label for="codes-max-uses">Utilisations max par code</label></th>
+                        <td><input type="number" id="codes-max-uses" name="max_uses" value="1" min="1" max="1000" class="small-text"></td>
+                    </tr>
+                    <tr>
+                        <th><label for="codes-label">Groupe scolaire (label)</label></th>
+                        <td><input type="text" id="codes-label" name="label" class="regular-text" placeholder="Ex : Alphonse Daudet"></td>
+                    </tr>
+                    <tr>
+                        <th><label for="codes-expires">Expiration (optionnel)</label></th>
+                        <td><input type="datetime-local" id="codes-expires" name="expires_at"></td>
+                    </tr>
+                </table>
+                <?php submit_button('Générer les codes', 'primary', 'submit', false); ?>
+            </form>
+            
+            <h2>Codes de l'événement</h2>
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Groupe scolaire</th>
+                        <th>Utilisations</th>
+                        <th>Statut</th>
+                        <th>Expiration</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (empty($codes)): ?>
+                    <tr><td colspan="6">Aucun code pour cet événement.</td></tr>
+                <?php else: ?>
+                    <?php foreach ($codes as $code): ?>
+                    <tr>
+                        <td>
+                            <code style="font-size:14px;font-weight:bold;"><?php echo esc_html($code->code); ?></code>
+                            <button type="button" class="button button-small qr-copy-code" data-code="<?php echo esc_attr($code->code); ?>"
+                                    title="Copier le code">📋 Copier</button>
+                        </td>
+                        <td><?php echo esc_html($code->label ?: '—'); ?></td>
+                        <td><?php echo esc_html($code->used_count . ' / ' . $code->max_uses); ?></td>
+                        <td>
+                            <?php if ($code->active): ?>
+                                <span style="color:#00a32a;">✔ Actif</span>
+                            <?php else: ?>
+                                <span style="color:#d63638;">✖ Désactivé</span>
+                            <?php endif; ?>
+                        </td>
+                        <td><?php echo esc_html($code->expires_at ?: 'Jamais'); ?></td>
+                        <td>
+                            <form method="post" style="display:inline;" onsubmit="return confirm('Confirmer cette action ?');">
+                                <?php wp_nonce_field('qr_kermesse_codes', 'qr_kermesse_codes_nonce'); ?>
+                                <input type="hidden" name="codes_action" value="toggle">
+                                <input type="hidden" name="code_id" value="<?php echo esc_attr($code->id); ?>">
+                                <button type="submit" class="button button-small">
+                                    <?php echo $code->active ? 'Désactiver' : 'Activer'; ?>
+                                </button>
+                            </form>
+                            <form method="post" style="display:inline;" onsubmit="return confirm('Supprimer ce code ? Cette action est définitive.');">
+                                <?php wp_nonce_field('qr_kermesse_codes', 'qr_kermesse_codes_nonce'); ?>
+                                <input type="hidden" name="codes_action" value="delete">
+                                <input type="hidden" name="code_id" value="<?php echo esc_attr($code->id); ?>">
+                                <button type="submit" class="button button-small button-link-delete">Supprimer</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+                </tbody>
+            </table>
+            <?php else: ?>
+                <p>Sélectionnez un événement pour générer et gérer ses codes d'inscription.</p>
+            <?php endif; ?>
+        </div>
+        
+        <script>
+        document.querySelectorAll('.qr-copy-code').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var code = this.getAttribute('data-code');
+                if (navigator.clipboard) {
+                    navigator.clipboard.writeText(code);
+                    var old = this.textContent;
+                    this.textContent = '✔ Copié';
+                    var self = this;
+                    setTimeout(function() { self.textContent = old; }, 1500);
+                }
+            });
+        });
+        </script>
+        <?php
     }
 }
 
