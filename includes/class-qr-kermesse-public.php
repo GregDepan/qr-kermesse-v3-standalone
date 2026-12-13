@@ -2464,7 +2464,13 @@ class QR_Kermesse_Public {
             wp_die('Les inscriptions ne sont pas ouvertes pour cet événement.');
         }
         
+        // Le réglage de l'événement décide du type de formulaire (défaut : dossier famille).
+        // &simple=1 force le formulaire simple (régréssez le mode dans l'événement pour changer le lien partagé).
+        $mode = !empty($event->inscription_mode) && $event->inscription_mode === 'simple' ? 'simple' : 'family';
         if (isset($_GET['simple'])) {
+            $mode = 'simple';
+        }
+        if ($mode === 'simple') {
             $this->display_self_registration_form($code_row, $event);
         } else {
             $this->display_family_registration_form($code_row, $event);

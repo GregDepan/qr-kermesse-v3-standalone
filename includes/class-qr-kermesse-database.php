@@ -639,7 +639,7 @@ class QR_Kermesse_Database {
         }
 
         // Migration 3.4.0 : dossiers famille (auto-inscription famille avec validation admin)
-        if (version_compare($current_version, '3.4.0', '<')) {
+        if (version_compare($current_version, '3.4.1', '<')) {
             require_once ABSPATH . 'wp-admin/includes/upgrade.php';
             $charset_collate = $this->wpdb->get_charset_collate();
 
@@ -696,7 +696,13 @@ class QR_Kermesse_Database {
                 );
             }
 
-            update_option('qr_kermesse_db_version', '3.4.0');
+            // Colonne inscription_mode sur events ('family' ou 'simple')
+            $events_columns_340 = $this->wpdb->get_col("DESCRIBE {$this->tables['events']}");
+            if (!in_array('inscription_mode', $events_columns_340)) {
+                $this->wpdb->query("ALTER TABLE {$this->tables['events']} ADD COLUMN inscription_mode varchar(10) NOT NULL DEFAULT 'family' AFTER inscription_deadline");
+            }
+
+            update_option('qr_kermesse_db_version', '3.4.1');
         }
     }
 

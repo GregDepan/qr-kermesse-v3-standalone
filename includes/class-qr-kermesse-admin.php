@@ -746,6 +746,7 @@ class QR_Kermesse_Admin {
             'require_approval' => isset($_POST['require_approval']) ? 1 : 0,
             'auto_inscription' => isset($_POST['auto_inscription']) ? 1 : 0,
             'inscription_deadline' => !empty($_POST['inscription_deadline']) ? sanitize_text_field($_POST['inscription_deadline']) : null,
+            'inscription_mode' => in_array($_POST['inscription_mode'] ?? 'family', ['family', 'simple'], true) ? ($_POST['inscription_mode'] === 'simple' ? 'simple' : 'family') : 'family',
         ];
         
         // Validation des dates

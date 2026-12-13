@@ -269,6 +269,24 @@ $page_title = $is_edit ? 'Modifier l\'événement' : 'Créer un événement';
                     </div>
                 </div>
 
+                <div class="qr-kermesse-form-group qr-kermesse-col-full" id="inscription-mode-group" style="<?php echo ($event && !empty($event->auto_inscription)) ? '' : 'display:none;'; ?>">
+                    <label for="inscription-mode" class="qr-kermesse-label">
+                        <span class="qr-kermesse-label-text">Type de formulaire d'inscription</span>
+                    </label>
+                    <select id="inscription-mode" name="inscription_mode" class="qr-kermesse-input">
+                        <option value="family" <?php echo ($event && !empty($event->inscription_mode) && $event->inscription_mode === 'simple') ? '' : 'selected'; ?>>Dossier famille (adulte + conjoint + enfants, avec votre validation)</option>
+                        <option value="simple" <?php echo ($event && !empty($event->inscription_mode) && $event->inscription_mode === 'simple') ? 'selected' : ''; ?>>Enfant simple (1 enfant par inscription, sans validation)</option>
+                    </select>
+                    <p class="description">Détermine le formulaire que voient les parents sur le lien d'inscription.</p>
+                </div>
+                <script>
+                (function(){
+                    var cb = document.getElementById('auto-inscription');
+                    var grp = document.getElementById('inscription-mode-group');
+                    if (cb && grp) cb.addEventListener('change', function(){ grp.style.display = cb.checked ? '' : 'none'; });
+                })();
+                </script>
+
                 <div class="qr-kermesse-form-group qr-kermesse-col-full">
                     <label for="inscription-deadline" class="qr-kermesse-label">
                         <span class="qr-kermesse-label-text">Date limite d'inscription (optionnel)</span>
