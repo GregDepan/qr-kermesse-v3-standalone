@@ -1251,8 +1251,280 @@ class QR_Kermesse_Public {
             wp_die('Token invalide ou expiré');
         }
         
+        // POST : traitement de la modification famille
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['family_modify_submit'])) {
+            $this->process_family_modification($participant, $token);
+            exit;
+        }
+        
+        // Participant de type famille → formulaire famille dédié
+        if ($this->is_family_participant($participant)) {
+            $this->display_family_modification_form($participant);
+            exit;
+        }
+        
         // Afficher le formulaire de modification
         $this->display_modification_form($participant);
+        exit;
+    }
+    
+    /**
+     * Déterminer si un participant est un dossier famille
+     */
+    private function is_family_participant($participant) {
+        if (!empty($participant->source) && $participant->source === 'self_family') {
+            return true;
+        }
+        $family = $this->database->get_row(
+            "SELECT id FROM {$this->database->get_table_name('families')} WHERE participant_id = %d",
+            [$participant->id]
+        );
+        return !empty($family);
+    }
+    
+    /**
+     * Récupérer le dossier famille d'un participant
+     */
+    private function get_family_for_participant($participant_id) {
+        return $this->database->get_row(
+            "SELECT * FROM {$this->database->get_table_name('families')} WHERE participant_id = %d",
+            [$participant_id]
+        );
+    }
+    
+    /**
+     * Récupérer les enfants d'un dossier famille
+     */
+    private function get_family_children($family_id) {
+        return $this->database->get_results(
+            "SELECT * FROM {$this->database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC",
+            [$family_id]
+        );
+    }
+    
+    /**
+     * Calculer le total de personnes d'un dossier famille
+     * (adultes présents + enfants + invités cumulés des adultes présents)
+     */
+    private function compute_family_total($family, $children_count = null) {
+        $adults = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name)) ? 2 : 1;
+        if ($children_count === null) {
+            $children_count = (int) $this->database->get_var(
+                "SELECT COUNT(*) FROM {$this->database->get_table_name('family_children')} WHERE family_id = %d",
+                [$family->id]
+            );
+        }
+        $guests = (int) $family->adult1_guests;
+        if ($adults === 2) {
+            $guests += (int) $family->adult2_guests;
+        }
+        return $adults + $children_count + $guests;
+    }
+    
+    /**
+     * Afficher le formulaire de modification d'un dossier famille
+     */
+    private function display_family_modification_form($participant) {
+        $family = $this->get_family_for_participant($participant->id);
+        if (!$family) {
+            // Repli : flux participant classique
+            $this->display_modification_form($participant);
+            exit;
+        }
+        $children = $this->get_family_children($family->id);
+        $self_url = home_url('/qr-modify?token=' . urlencode($participant->modification_token));
+        $has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
+        ?>
+        <!DOCTYPE html>
+        <html <?php language_attributes(); ?>>
+        <head>
+            <meta charset="<?php bloginfo('charset'); ?>">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Modifier mon dossier famille - <?php echo esc_html($participant->event_name); ?></title>
+            <style>
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+                       background: #f0f2f5; color: #333; line-height: 1.6; padding: 20px; }
+                .container { max-width: 640px; margin: 0 auto; background: #fff; border-radius: 10px;
+                             box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 30px; }
+                h1 { font-size: 1.4em; margin-bottom: 5px; color: #222; }
+                .event-name { color: #0073aa; font-weight: 600; margin-bottom: 20px; }
+                .form-group { margin-bottom: 16px; }
+                label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.95em; }
+                input[type=text], input[type=number] { width: 100%; padding: 10px 12px; border: 1px solid #ccd0d4;
+                                                      border-radius: 5px; font-size: 15px; }
+                .qr-display { text-align: center; background: #f6f8fa; padding: 20px; margin: 20px 0; border-radius: 8px; }
+                .child-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 10px; align-items: end; }
+                .child-row button { background: #d63638; color: #fff; border: none; padding: 9px 12px; border-radius: 5px; cursor: pointer; }
+                .btn { display: inline-block; background: #0073aa; color: #fff; border: none; padding: 12px 24px;
+                       border-radius: 5px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; }
+                .btn-secondary { background: #f0f0f1; color: #2271b1; border: 1px solid #2271b1; padding: 8px 14px;
+                                 border-radius: 5px; cursor: pointer; margin-bottom: 16px; }
+                .note { font-size: 0.9em; color: #555; }
+                @media (max-width: 520px) { .child-row { grid-template-columns: 1fr 1fr; } }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>Modifier mon dossier famille</h1>
+                <p class="event-name"><?php echo esc_html($participant->event_name); ?></p>
+                
+                <?php if (isset($_GET['success'])): ?>
+                    <div style="background:#d4edda;color:#155724;padding:12px;border-radius:6px;margin-bottom:16px;">
+                        Votre dossier famille a été mis à jour.
+                    </div>
+                <?php elseif (isset($_GET['error'])): ?>
+                    <div style="background:#f8d7da;color:#721c24;padding:12px;border-radius:6px;margin-bottom:16px;">
+                        Une erreur est survenue. Veuillez réessayer.
+                    </div>
+                <?php endif; ?>
+                
+                <div class="qr-display">
+                    <h3>Votre QR Code famille</h3>
+                    <?php
+                    $qr_image = $this->generate_qr_code_image($participant->qr_code);
+                    if ($qr_image): ?>
+                        <img src="<?php echo esc_url($qr_image['url']); ?>" alt="<?php echo esc_attr($qr_image['alt']); ?>"
+                             style="max-width:300px;height:auto;border:1px solid #ddd;">
+                        <p><small>Code : <?php echo esc_html($participant->qr_code); ?></small></p>
+                    <?php else: ?>
+                        <p style="font-family:monospace;font-size:18px;"><?php echo esc_html($participant->qr_code); ?></p>
+                    <?php endif; ?>
+                    <p><small>Présentez ce code unique à l'entrée pour toute la famille
+                    (<?php echo esc_html($participant->guest_quota); ?> personnes).</small></p>
+                </div>
+                
+                <form method="post" action="<?php echo esc_url($self_url); ?>">
+                    <?php wp_nonce_field('qr_modify_family', 'nonce'); ?>
+                    <input type="hidden" name="family_modify_submit" value="1">
+                    
+                    <div class="form-group">
+                        <label>Adulte 1 — <?php echo esc_html($family->adult1_first_name . ' ' . $family->adult1_last_name); ?> — invités (0 à 10)</label>
+                        <input type="number" name="adult1_guests" value="<?php echo esc_attr($family->adult1_guests); ?>" min="0" max="10">
+                    </div>
+                    <?php if ($has_adult2): ?>
+                    <div class="form-group">
+                        <label>Adulte 2 — <?php echo esc_html($family->adult2_first_name . ' ' . $family->adult2_last_name); ?> — invités (0 à 10)</label>
+                        <input type="number" name="adult2_guests" value="<?php echo esc_attr($family->adult2_guests); ?>" min="0" max="10">
+                    </div>
+                    <?php endif; ?>
+                    
+                    <h3 style="margin:20px 0 10px 0;">Enfants</h3>
+                    <div id="children-rows">
+                        <?php foreach ($children as $child): ?>
+                        <div class="child-row">
+                            <div><input type="text" name="child_first_name[]" value="<?php echo esc_attr($child->first_name); ?>" maxlength="100" placeholder="Prénom"></div>
+                            <div><input type="text" name="child_last_name[]" value="<?php echo esc_attr($child->last_name); ?>" maxlength="100" placeholder="Nom"></div>
+                            <div><input type="text" name="child_class_name[]" value="<?php echo esc_attr($child->class_name); ?>" maxlength="50" placeholder="Classe"></div>
+                            <div><button type="button" onclick="removeChildRow(this)">✖</button></div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <button type="button" class="btn-secondary" onclick="addChildRow()">+ Ajouter un autre enfant</button>
+                    
+                    <p class="note">Le total de personnes (adultes + enfants + invités) sera recalculé
+                    automatiquement et votre QR code famille restera valable.</p>
+                    
+                    <button type="submit" class="btn">Enregistrer les modifications</button>
+                </form>
+            </div>
+            <script>
+            function addChildRow() {
+                var rows = document.querySelectorAll('#children-rows .child-row');
+                if (rows.length >= 10) { alert('Maximum 10 enfants.'); return; }
+                var div = document.createElement('div');
+                div.className = 'child-row';
+                div.innerHTML = '<div><input type="text" name="child_first_name[]" maxlength="100" placeholder="Prénom"></div>' +
+                    '<div><input type="text" name="child_last_name[]" maxlength="100" placeholder="Nom"></div>' +
+                    '<div><input type="text" name="child_class_name[]" maxlength="50" placeholder="Classe"></div>' +
+                    '<div><button type="button" onclick="removeChildRow(this)">✖</button></div>';
+                document.getElementById('children-rows').appendChild(div);
+            }
+            function removeChildRow(btn) {
+                btn.closest('.child-row').remove();
+            }
+            </script>
+        </body>
+        </html>
+        <?php
+    }
+    
+    /**
+     * Traiter la soumission de modification d'un dossier famille
+     */
+    private function process_family_modification($participant, $token) {
+        if (!wp_verify_nonce($_POST['nonce'] ?? '', 'qr_modify_family')) {
+            wp_die('Erreur de sécurité (nonce invalide).');
+        }
+        // Vérifier que le participant appartient bien au token fourni
+        $family = $this->get_family_for_participant($participant->id);
+        if (!$family) {
+            wp_die('Dossier famille introuvable.');
+        }
+        
+        $adult1_guests = max(0, min(10, intval($_POST['adult1_guests'] ?? 0)));
+        $adult2_guests = max(0, min(10, intval($_POST['adult2_guests'] ?? 0)));
+        
+        // Enfants : au moins 1, maximum 10, noms obligatoires
+        $first_names = array_map('sanitize_text_field', (array) ($_POST['child_first_name'] ?? []));
+        $last_names = array_map('sanitize_text_field', (array) ($_POST['child_last_name'] ?? []));
+        $class_names = array_map('sanitize_text_field', (array) ($_POST['child_class_name'] ?? []));
+        $children = [];
+        $count = min(count($first_names), count($last_names));
+        for ($i = 0; $i < $count; $i++) {
+            if ($first_names[$i] === '' && $last_names[$i] === '') {
+                continue; // ligne vide ignorée
+            }
+            if ($first_names[$i] === '' || $last_names[$i] === '') {
+                wp_die('Chaque enfant doit avoir un prénom et un nom.');
+            }
+            if (count($children) >= 10) {
+                wp_die('Maximum 10 enfants par dossier famille.');
+            }
+            $children[] = [
+                'first_name' => $first_names[$i],
+                'last_name' => $last_names[$i],
+                'class_name' => mb_substr($class_names[$i] ?? '', 0, 50)
+            ];
+        }
+        if (count($children) < 1) {
+            wp_die('Le dossier famille doit comporter au moins un enfant.');
+        }
+        
+        // Le nombre d'invités de l'adulte 2 n'est pris en compte que si l'adulte 2 est présent
+        $has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
+        if (!$has_adult2) {
+            $adult2_guests = 0;
+        }
+        
+        // Mise à jour du dossier
+        $this->database->update('families', [
+            'adult1_guests' => $adult1_guests,
+            'adult2_guests' => $adult2_guests,
+            'updated_at' => current_time('mysql')
+        ], ['id' => $family->id]);
+        
+        // Remplacer les enfants (suppression + réinsertion)
+        $this->database->delete('family_children', ['family_id' => $family->id]);
+        foreach ($children as $child) {
+            $this->database->insert('family_children', [
+                'family_id' => $family->id,
+                'first_name' => $child['first_name'],
+                'last_name' => $child['last_name'],
+                'class_name' => $child['class_name'],
+                'created_at' => current_time('mysql')
+            ]);
+        }
+        
+        // Recalcul du quota total du participant famille
+        $adults = $has_adult2 ? 2 : 1;
+        $total = $adults + count($children) + $adult1_guests + ($has_adult2 ? $adult2_guests : 0);
+        $this->database->update('participants', [
+            'guest_quota' => $total,
+            'updated_at' => current_time('mysql')
+        ], ['id' => $participant->id]);
+        
+        wp_redirect(add_query_arg(['token' => $token, 'success' => 1], home_url('/qr-modify')));
         exit;
     }
     
@@ -1269,7 +1541,7 @@ class QR_Kermesse_Public {
         error_log('QR Kermesse: Recherche participant avec token: ' . $token);
         
         $participant = $this->database->get_row(
-            "SELECT p.id, p.event_id, p.name, p.email, p.phone, p.status, p.guest_quota, p.qr_code, p.modification_token, p.token_expires_at, p.created_at, p.updated_at,
+            "SELECT p.id, p.event_id, p.name, p.first_name, p.email, p.phone, p.status, p.guest_quota, p.qr_code, p.modification_token, p.token_expires_at, p.created_at, p.updated_at, p.source,
              e.name as event_name, e.allow_guests, e.require_approval
              FROM {$this->database->get_table_name('participants')} p
              JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
@@ -2171,12 +2443,17 @@ class QR_Kermesse_Public {
         }
         
         // POST : traitement de l'inscription
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['family_submit'])) {
+            $this->process_family_registration($code_input);
+            exit;
+        }
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['inscription_submit'])) {
             $this->process_self_registration($code_input);
             exit;
         }
         
-        // GET : affichage du formulaire
+        // GET : affichage du formulaire (formulaire dossier famille par défaut,
+        // ancien formulaire simple conservé via &simple=1)
         $code_row = $this->get_registration_code($code_input);
         if (!$code_row) {
             wp_die('Code d\'inscription inconnu ou invalide. Veuillez vérifier le code communiqué par l\'école.');
@@ -2187,7 +2464,11 @@ class QR_Kermesse_Public {
             wp_die('Les inscriptions ne sont pas ouvertes pour cet événement.');
         }
         
-        $this->display_self_registration_form($code_row, $event);
+        if (isset($_GET['simple'])) {
+            $this->display_self_registration_form($code_row, $event);
+        } else {
+            $this->display_family_registration_form($code_row, $event);
+        }
         exit;
     }
     
@@ -2488,6 +2769,336 @@ class QR_Kermesse_Public {
                     Veuillez contacter l'organisateur pour recevoir votre QR code d'entrée.</p>
                     <div class="warning">Contact : <?php echo esc_html(get_bloginfo('admin_email')); ?></div>
                 <?php endif; ?>
+            </div>
+        </body>
+        </html>
+        <?php
+    }
+    
+    /**
+     * Afficher le formulaire d'auto-inscription FAMILLE
+     * (adulte titulaire + conjoint optionnel + 1..N enfants + validation admin)
+     */
+    private function display_family_registration_form($code_row, $event) {
+        $form_token = wp_generate_password(20, false, false);
+        set_transient('qrk_reg_token_' . $form_token, 1, 15 * MINUTE_IN_SECONDS);
+        $self_url = esc_url(add_query_arg('inscription_kermesse', $code_row->code, home_url('/')));
+        ?>
+        <!DOCTYPE html>
+        <html <?php language_attributes(); ?>>
+        <head>
+            <meta charset="<?php bloginfo('charset'); ?>">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Inscription famille - <?php echo esc_html($event->name); ?></title>
+            <style>
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+                       background: #f0f2f5; color: #333; line-height: 1.6; padding: 20px; }
+                .container { max-width: 580px; margin: 0 auto; background: #fff; border-radius: 10px;
+                             box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 30px; }
+                h1 { font-size: 1.4em; margin-bottom: 5px; color: #222; }
+                h3 { font-size: 1.05em; margin: 22px 0 10px 0; color: #0073aa; }
+                .event-name { color: #0073aa; font-weight: 600; margin-bottom: 20px; }
+                .form-group { margin-bottom: 16px; }
+                label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.95em; }
+                input[type=text], input[type=email], input[type=number] {
+                    width: 100%; padding: 10px 12px; border: 1px solid #ccd0d4; border-radius: 5px; font-size: 15px; }
+                input:focus { outline: none; border-color: #0073aa; box-shadow: 0 0 0 2px rgba(0,115,170,0.15); }
+                .two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+                .child-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 10px; align-items: end; }
+                .child-row button { background: #d63638; color: #fff; border: none; padding: 9px 12px; border-radius: 5px; cursor: pointer; }
+                .btn { display: inline-block; background: #0073aa; color: #fff; border: none; padding: 12px 24px;
+                       border-radius: 5px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; }
+                .btn:hover { background: #005e8d; }
+                .btn-secondary { background: #f0f0f1; color: #2271b1; border: 1px solid #2271b1; padding: 8px 14px;
+                                 border-radius: 5px; cursor: pointer; margin-bottom: 16px; }
+                .hp-field { position: absolute; left: -9999px; height: 0; overflow: hidden; }
+                .rgpd-box { background: #f6f8fa; border-left: 4px solid #0073aa; padding: 12px 15px;
+                            margin: 18px 0; font-size: 0.88em; color: #555; border-radius: 0 5px 5px 0; }
+                .code-display { font-size: 0.9em; color: #777; margin-bottom: 20px; }
+                .note-validation { background: #fff3cd; border-left: 4px solid #dba617; padding: 10px 14px;
+                                   font-size: 0.88em; color: #664d03; border-radius: 0 5px 5px 0; margin-bottom: 18px; }
+                @media (max-width: 480px) { .container { padding: 20px; } .child-row { grid-template-columns: 1fr 1fr; } }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>Inscription à la kermesse</h1>
+                <p class="event-name"><?php echo esc_html($event->name); ?></p>
+                <p class="code-display">Code d'inscription : <strong><?php echo esc_html($code_row->code); ?></strong><?php if ($code_row->label): ?> — <?php echo esc_html($code_row->label); ?><?php endif; ?></p>
+                <div class="note-validation">Votre dossier sera validé par l'organisateur. Vous recevrez votre QR code famille par email après validation.</div>
+                
+                <form method="post" action="<?php echo esc_url($self_url); ?>">
+                    <input type="hidden" name="form_token" value="<?php echo esc_attr($form_token); ?>">
+                    
+                    <h3>Adulte 1 (titulaire du dossier)</h3>
+                    <div class="two-cols">
+                        <div class="form-group">
+                            <label for="adult1-first-name">Prénom</label>
+                            <input type="text" id="adult1-first-name" name="adult1_first_name" required maxlength="100">
+                        </div>
+                        <div class="form-group">
+                            <label for="adult1-last-name">Nom</label>
+                            <input type="text" id="adult1-last-name" name="adult1_last_name" required maxlength="100">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="email">Votre adresse email</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="email-confirm">Confirmez votre adresse email</label>
+                        <input type="email" id="email-confirm" name="email_confirm" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="adult1-guests">Invités de l'adulte 1 (0 à 10)</label>
+                        <input type="number" id="adult1-guests" name="adult1_guests" value="0" min="0" max="10">
+                    </div>
+                    
+                    <h3>Adulte 2 (optionnel)</h3>
+                    <div class="two-cols">
+                        <div class="form-group">
+                            <label for="adult2-first-name">Prénom</label>
+                            <input type="text" id="adult2-first-name" name="adult2_first_name" maxlength="100">
+                        </div>
+                        <div class="form-group">
+                            <label for="adult2-last-name">Nom</label>
+                            <input type="text" id="adult2-last-name" name="adult2_last_name" maxlength="100">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="adult2-guests">Invités de l'adulte 2 (0 à 10)</label>
+                        <input type="number" id="adult2-guests" name="adult2_guests" value="0" min="0" max="10">
+                    </div>
+                    
+                    <h3>Enfants</h3>
+                    <div id="children-rows">
+                        <div class="child-row">
+                            <div><input type="text" name="child_first_name[]" maxlength="100" placeholder="Prénom" required></div>
+                            <div><input type="text" name="child_last_name[]" maxlength="100" placeholder="Nom" required></div>
+                            <div><input type="text" name="child_class_name[]" maxlength="50" placeholder="Classe (ex : CE2 A)"></div>
+                            <div><button type="button" onclick="removeChildRow(this)">✖</button></div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-secondary" onclick="addChildRow()">+ Ajouter un autre enfant</button>
+                    
+                    <div class="rgpd-box">
+                        <label style="font-weight:400;">
+                            <input type="checkbox" name="rgpd_consent" value="1" required>
+                            J'accepte que les informations saisies (noms des adultes et des enfants, classes,
+                            adresse email, nombre d'invités) soient utilisées uniquement pour la gestion de
+                            l'accès à la kermesse.
+                        </label>
+                        <p style="margin-top:8px;">Vous pouvez demander la suppression de vos données à tout moment
+                        auprès de l'organisateur : <?php echo esc_html(get_bloginfo('admin_email')); ?>.</p>
+                    </div>
+                    
+                    <div class="hp-field" aria-hidden="true">
+                        <label>Ne pas remplir ce champ</label>
+                        <input type="text" name="website_url" tabindex="-1" autocomplete="off">
+                    </div>
+                    
+                    <button type="submit" name="family_submit" value="1" class="btn">Envoyer ma demande d'inscription</button>
+                </form>
+            </div>
+            <script>
+            function addChildRow() {
+                var rows = document.querySelectorAll('#children-rows .child-row');
+                if (rows.length >= 10) { alert('Maximum 10 enfants.'); return; }
+                var div = document.createElement('div');
+                div.className = 'child-row';
+                div.innerHTML = '<div><input type="text" name="child_first_name[]" maxlength="100" placeholder="Prénom"></div>' +
+                    '<div><input type="text" name="child_last_name[]" maxlength="100" placeholder="Nom"></div>' +
+                    '<div><input type="text" name="child_class_name[]" maxlength="50" placeholder="Classe"></div>' +
+                    '<div><button type="button" onclick="removeChildRow(this)">✖</button></div>';
+                document.getElementById('children-rows').appendChild(div);
+            }
+            function removeChildRow(btn) {
+                var rows = document.querySelectorAll('#children-rows .child-row');
+                if (rows.length <= 1) { alert('Au moins un enfant est requis.'); return; }
+                btn.closest('.child-row').remove();
+            }
+            </script>
+        </body>
+        </html>
+        <?php
+    }
+    
+    /**
+     * Traiter la soumission du formulaire d'auto-inscription FAMILLE
+     * Crée un dossier famille EN ATTENTE (aucun participant, aucun QR à ce stade)
+     */
+    private function process_family_registration($code_input) {
+        // Honeypot : les bots remplissent le champ caché
+        if (!empty($_POST['website_url'])) {
+            wp_die('Une erreur est survenue. Veuillez réessayer.');
+        }
+        
+        // Token de formulaire à usage unique (15 min)
+        $form_token = sanitize_text_field($_POST['form_token'] ?? '');
+        $token_key = 'qrk_reg_token_' . $form_token;
+        if (empty($form_token) || !get_transient($token_key)) {
+            wp_die('Formulaire expiré. Veuillez recharger la page et réessayer.');
+        }
+        delete_transient($token_key); // usage unique
+        
+        // Le code doit toujours être valide au moment de la soumission
+        $code_row = $this->get_registration_code($code_input);
+        if (!$code_row) {
+            wp_die('Ce code d\'inscription n\'est plus utilisable (invalide, expiré ou épuisé).');
+        }
+        
+        $event = $this->get_event_for_registration($code_row);
+        if (!$this->is_event_open_for_registration($event)) {
+            wp_die('Les inscriptions ne sont pas ouvertes (ou plus ouvertes) pour cet événement.');
+        }
+        
+        // Champs du formulaire
+        $adult1_first = sanitize_text_field($_POST['adult1_first_name'] ?? '');
+        $adult1_last = sanitize_text_field($_POST['adult1_last_name'] ?? '');
+        $adult2_first = sanitize_text_field($_POST['adult2_first_name'] ?? '');
+        $adult2_last = sanitize_text_field($_POST['adult2_last_name'] ?? '');
+        $adult1_guests = max(0, min(10, intval($_POST['adult1_guests'] ?? 0)));
+        $adult2_guests = max(0, min(10, intval($_POST['adult2_guests'] ?? 0)));
+        $email = sanitize_email($_POST['email'] ?? '');
+        $email_confirm = sanitize_email($_POST['email_confirm'] ?? '');
+        $consent = isset($_POST['rgpd_consent']);
+        
+        if ($adult1_first === '' || $adult1_last === '') {
+            wp_die('Le prénom et le nom de l\'adulte 1 sont obligatoires.');
+        }
+        // L'adulte 2 n'est pris en compte que si prénom ET nom sont renseignés
+        if ($adult2_first !== '' xor $adult2_last !== '') {
+            wp_die('Pour l\'adulte 2, veuillez renseigner le prénom et le nom (ou laisser les deux vides).');
+        }
+        if ($adult2_first === '') {
+            $adult2_guests = 0;
+        }
+        if (!$email || !is_email($email)) {
+            wp_die('Veuillez saisir une adresse email valide.');
+        }
+        if (strtolower($email) !== strtolower($email_confirm)) {
+            wp_die('Les deux adresses email ne correspondent pas.');
+        }
+        if (!$consent) {
+            wp_die('Le consentement pour le traitement des données est obligatoire.');
+        }
+        
+        // Enfants : au moins 1, maximum 10 (validé serveur), noms obligatoires
+        $child_first = array_map('sanitize_text_field', (array) ($_POST['child_first_name'] ?? []));
+        $child_last = array_map('sanitize_text_field', (array) ($_POST['child_last_name'] ?? []));
+        $child_class = array_map('sanitize_text_field', (array) ($_POST['child_class_name'] ?? []));
+        $children = [];
+        $count = min(count($child_first), count($child_last));
+        for ($i = 0; $i < $count; $i++) {
+            if ($child_first[$i] === '' && $child_last[$i] === '') {
+                continue; // ligne vide ignorée
+            }
+            if ($child_first[$i] === '' || $child_last[$i] === '') {
+                wp_die('Chaque enfant doit avoir un prénom et un nom.');
+            }
+            if (count($children) >= 10) {
+                wp_die('Maximum 10 enfants par dossier famille.');
+            }
+            $children[] = [
+                'first_name' => $child_first[$i],
+                'last_name' => $child_last[$i],
+                'class_name' => mb_substr($child_class[$i] ?? '', 0, 50)
+            ];
+        }
+        if (count($children) < 1) {
+            wp_die('Le dossier famille doit comporter au moins un enfant.');
+        }
+        
+        // Email unique SUR LES FAMILLES de l'événement
+        $existing_family = $this->database->get_var(
+            "SELECT id FROM {$this->database->get_table_name('families')} WHERE event_id = %d AND email = %s",
+            [$code_row->event_id, $email]
+        );
+        if ($existing_family) {
+            wp_die('Un dossier existe déjà avec cet email — utilisez le lien reçu par email.');
+        }
+        
+        // Incrément atomique du compteur du code (protection contre les courses)
+        $affected = $this->database->update_with_count_guard(
+            'registration_codes',
+            'used_count',
+            'id = %d AND used_count < max_uses AND active = 1',
+            [$code_row->id]
+        );
+        if ($affected <= 0) {
+            wp_die('Ce code d\'inscription n\'est plus utilisable (invalide, expiré ou épuisé).');
+        }
+        
+        // Création du dossier famille EN ATTENTE (PAS de participant, PAS de QR)
+        $family_id = $this->database->insert('families', [
+            'event_id' => intval($code_row->event_id),
+            'code_id' => intval($code_row->id),
+            'email' => $email,
+            'adult1_first_name' => $adult1_first,
+            'adult1_last_name' => $adult1_last,
+            'adult2_first_name' => $adult2_first !== '' ? $adult2_first : null,
+            'adult2_last_name' => $adult2_last !== '' ? $adult2_last : null,
+            'adult1_guests' => $adult1_guests,
+            'adult2_guests' => $adult2_guests,
+            'school' => $code_row->label,
+            'status' => 'pending',
+            'created_at' => current_time('mysql'),
+            'updated_at' => current_time('mysql')
+        ]);
+        if (!$family_id) {
+            error_log('QR Kermesse: Échec insertion dossier famille - ' . $this->database->get_last_error());
+            wp_die('Une erreur est survenue lors de l\'enregistrement. Veuillez contacter l\'organisateur.');
+        }
+        
+        foreach ($children as $child) {
+            $this->database->insert('family_children', [
+                'family_id' => $family_id,
+                'first_name' => $child['first_name'],
+                'last_name' => $child['last_name'],
+                'class_name' => $child['class_name'],
+                'created_at' => current_time('mysql')
+            ]);
+        }
+        
+        $this->display_family_confirmation($event, $adult1_first, count($children), count($children) + ($adult2_first !== '' ? 2 : 1) + $adult1_guests + $adult2_guests);
+    }
+    
+    /**
+     * Afficher la page de confirmation de demande d'inscription famille
+     */
+    private function display_family_confirmation($event, $adult1_first, $children_count, $total) {
+        ?>
+        <!DOCTYPE html>
+        <html <?php language_attributes(); ?>>
+        <head>
+            <meta charset="<?php bloginfo('charset'); ?>">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Demande enregistrée - <?php echo esc_html($event->name); ?></title>
+            <style>
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+                       background: #f0f2f5; color: #333; line-height: 1.6; padding: 20px; }
+                .container { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 10px;
+                             box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 30px; }
+                h1 { font-size: 1.4em; margin-bottom: 15px; color: #00a32a; }
+                .recap { background: #f6f8fa; border-radius: 6px; padding: 15px 18px; margin-bottom: 18px; }
+                .recap p { margin: 4px 0; }
+                .note { font-size: 0.92em; color: #555; }
+                @media (max-width: 480px) { .container { padding: 20px; } }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <h1>✔ Votre demande est enregistrée</h1>
+                <div class="recap">
+                    <p><strong>Dossier famille de :</strong> <?php echo esc_html($adult1_first); ?></p>
+                    <p><strong>Événement :</strong> <?php echo esc_html($event->name); ?></p>
+                    <p><strong>Enfants inscrits :</strong> <?php echo esc_html($children_count); ?></p>
+                    <p><strong>Total personnes :</strong> <?php echo esc_html($total); ?></p>
+                </div>
+                <p class="note">Votre demande est enregistrée. Elle sera validée par l'organisateur,
+                vous recevrez votre QR code par email après validation.</p>
             </div>
         </body>
         </html>

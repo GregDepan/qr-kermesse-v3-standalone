@@ -34,7 +34,9 @@ class QR_Kermesse_Database {
             'email_templates' => $wpdb->prefix . 'qr_kermesse_email_templates',
             'participant_requests' => $wpdb->prefix . 'qr_kermesse_participant_requests',
             'event_settings' => $wpdb->prefix . 'qr_kermesse_event_settings',
-            'registration_codes' => $wpdb->prefix . 'qr_kermesse_registration_codes'
+            'registration_codes' => $wpdb->prefix . 'qr_kermesse_registration_codes',
+            'families' => $wpdb->prefix . 'qr_kermesse_families',
+            'family_children' => $wpdb->prefix . 'qr_kermesse_family_children'
         ];
         
         // NE PAS appeler update_database_structure dans le constructeur
@@ -287,6 +289,58 @@ class QR_Kermesse_Database {
             $errors[] = 'registration_codes: ' . $wpdb->last_error;
         } else {
             $tables_created[] = 'registration_codes';
+        }
+
+        // Table des dossiers famille (auto-inscription famille avec validation admin)
+        $sql_families = "CREATE TABLE {$this->tables['families']} (
+            id int(11) NOT NULL AUTO_INCREMENT,
+            event_id int(11) NOT NULL,
+            code_id int(11) NOT NULL,
+            email varchar(255) NOT NULL,
+            adult1_first_name varchar(255) NOT NULL,
+            adult1_last_name varchar(255) NOT NULL,
+            adult2_first_name varchar(255) NULL,
+            adult2_last_name varchar(255) NULL,
+            adult1_guests int(11) DEFAULT 0,
+            adult2_guests int(11) DEFAULT 0,
+            school varchar(255) NULL,
+            status enum('pending','approved','rejected') DEFAULT 'pending',
+            participant_id int(11) NULL,
+            admin_note varchar(500) NULL,
+            created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+            updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            decided_at datetime NULL,
+            PRIMARY KEY (id),
+            KEY event_id (event_id),
+            KEY code_id (code_id),
+            KEY email (email(191)),
+            KEY participant_id (participant_id)
+        ) $charset_collate;";
+
+        $result = dbDelta($sql_families);
+        if (!empty($wpdb->last_error)) {
+            $errors[] = 'families: ' . $wpdb->last_error;
+        } else {
+            $tables_created[] = 'families';
+        }
+
+        // Table des enfants d'un dossier famille
+        $sql_family_children = "CREATE TABLE {$this->tables['family_children']} (
+            id int(11) NOT NULL AUTO_INCREMENT,
+            family_id int(11) NOT NULL,
+            first_name varchar(255) NOT NULL,
+            last_name varchar(255) NOT NULL,
+            class_name varchar(50) NULL,
+            created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY family_id (family_id)
+        ) $charset_collate;";
+
+        $result = dbDelta($sql_family_children);
+        if (!empty($wpdb->last_error)) {
+            $errors[] = 'family_children: ' . $wpdb->last_error;
+        } else {
+            $tables_created[] = 'family_children';
         }
 
         // Table des paramètres d'événements
@@ -582,6 +636,67 @@ class QR_Kermesse_Database {
             }
 
             update_option('qr_kermesse_db_version', '3.3.0');
+        }
+
+        // Migration 3.4.0 : dossiers famille (auto-inscription famille avec validation admin)
+        if (version_compare($current_version, '3.4.0', '<')) {
+            require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+            $charset_collate = $this->wpdb->get_charset_collate();
+
+            // Créer la table des dossiers famille si nécessaire (sans DROP)
+            if ($this->wpdb->get_var("SHOW TABLES LIKE '{$this->tables['families']}'") !== $this->tables['families']) {
+                $sql_families = "CREATE TABLE {$this->tables['families']} (
+                    id int(11) NOT NULL AUTO_INCREMENT,
+                    event_id int(11) NOT NULL,
+                    code_id int(11) NOT NULL,
+                    email varchar(255) NOT NULL,
+                    adult1_first_name varchar(255) NOT NULL,
+                    adult1_last_name varchar(255) NOT NULL,
+                    adult2_first_name varchar(255) NULL,
+                    adult2_last_name varchar(255) NULL,
+                    adult1_guests int(11) DEFAULT 0,
+                    adult2_guests int(11) DEFAULT 0,
+                    school varchar(255) NULL,
+                    status enum('pending','approved','rejected') DEFAULT 'pending',
+                    participant_id int(11) NULL,
+                    admin_note varchar(500) NULL,
+                    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+                    updated_at timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                    decided_at datetime NULL,
+                    PRIMARY KEY (id),
+                    KEY event_id (event_id),
+                    KEY code_id (code_id),
+                    KEY email (email(191)),
+                    KEY participant_id (participant_id)
+                ) $charset_collate;";
+                dbDelta($sql_families);
+            }
+
+            // Créer la table des enfants si nécessaire (sans DROP)
+            if ($this->wpdb->get_var("SHOW TABLES LIKE '{$this->tables['family_children']}'") !== $this->tables['family_children']) {
+                $sql_children = "CREATE TABLE {$this->tables['family_children']} (
+                    id int(11) NOT NULL AUTO_INCREMENT,
+                    family_id int(11) NOT NULL,
+                    first_name varchar(255) NOT NULL,
+                    last_name varchar(255) NOT NULL,
+                    class_name varchar(50) NULL,
+                    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (id),
+                    KEY family_id (family_id)
+                ) $charset_collate;";
+                dbDelta($sql_children);
+            }
+
+            // Étendre l'ENUM type de la table email_templates avec 'family_approved' (additif)
+            $templates_table = $this->tables['email_templates'];
+            $type_row = $this->wpdb->get_row("SHOW COLUMNS FROM {$templates_table} WHERE Field = 'type'");
+            if ($type_row && strpos($type_row->Type, 'family_approved') === false) {
+                $this->wpdb->query(
+                    "ALTER TABLE {$templates_table} MODIFY type enum('welcome','reminder','quota_approved','quota_refused','family_approved') NOT NULL"
+                );
+            }
+
+            update_option('qr_kermesse_db_version', '3.4.0');
         }
     }
 

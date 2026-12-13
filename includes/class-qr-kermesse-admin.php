@@ -190,6 +190,15 @@ class QR_Kermesse_Admin {
             'qr-kermesse-codes',
             [$this, 'codes_page']
         );
+
+        add_submenu_page(
+            'qr-kermesse',
+            'Inscriptions à valider',
+            'Inscriptions à valider',
+            'manage_options',
+            'qr-kermesse-families',
+            [$this, 'families_page']
+        );
         
         add_submenu_page(
             'qr-kermesse',
@@ -2416,7 +2425,7 @@ class QR_Kermesse_Admin {
                     case 'generate':
                         $event_id = intval($_POST['event_id'] ?? 0);
                         $count = max(1, min(50, intval($_POST['count'] ?? 1)));
-                        $max_uses = max(1, min(1000, intval($_POST['max_uses'] ?? 1)));
+                        $max_uses = max(1, min(999, intval($_POST['max_uses'] ?? 1)));
                         $label = sanitize_text_field($_POST['label'] ?? '');
                         $expires_at = !empty($_POST['expires_at']) ? sanitize_text_field($_POST['expires_at']) : null;
                         
@@ -2546,7 +2555,7 @@ class QR_Kermesse_Admin {
                     </tr>
                     <tr>
                         <th><label for="codes-max-uses">Utilisations max par code</label></th>
-                        <td><input type="number" id="codes-max-uses" name="max_uses" value="1" min="1" max="1000" class="small-text"></td>
+                        <td><input type="number" id="codes-max-uses" name="max_uses" value="1" min="1" max="999" class="small-text"> (jusqu'à 999 pour un code par groupe scolaire)</td>
                     </tr>
                     <tr>
                         <th><label for="codes-label">Groupe scolaire (label)</label></th>
@@ -2634,6 +2643,349 @@ class QR_Kermesse_Admin {
         });
         </script>
         <?php
+    }
+    
+    /**
+     * Page 'Inscriptions à valider' : dossiers famille en attente de validation.
+     * Approbation = création d'UN participant famille (un seul QR pour toute la famille).
+     */
+    public function families_page() {
+        if (!current_user_can('manage_options')) {
+            wp_die('Permissions insuffisantes');
+        }
+        
+        $database = QR_Kermesse_Database::get_instance();
+        $database->update_database_structure();
+        
+        $messages = [];
+        $warnings = [];
+        $errors = [];
+        
+        // Traitement des actions POST
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!current_user_can('manage_options')) {
+                $errors[] = 'Permissions insuffisantes.';
+            } elseif (!wp_verify_nonce($_POST['qr_kermesse_families_nonce'] ?? '', 'qr_kermesse_families')) {
+                $errors[] = 'Erreur de sécurité (nonce invalide).';
+            } else {
+                $action = sanitize_key($_POST['families_action'] ?? '');
+                $family_id = intval($_POST['family_id'] ?? 0);
+                
+                if ($action === 'approve') {
+                    $result = $this->approve_family($family_id);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Dossier famille approuvé. Le participant famille a été créé et le QR code envoyé par email.';
+                        if (!empty($result['email_failed'])) {
+                            $warnings[] = 'L\'approbation est enregistrée, MAIS l\'envoi de l\'email avec le QR code a échoué '
+                                . 'pour ' . $result['email'] . '. Veuillez renvoyer l\'email depuis la liste des participants.';
+                        }
+                    }
+                } elseif ($action === 'reject') {
+                    $note = sanitize_textarea_field($_POST['admin_note'] ?? '');
+                    $result = $this->reject_family($family_id, $note);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Dossier famille rejeté. Aucun email automatique n\'a été envoyé.';
+                    }
+                }
+            }
+        }
+        
+        // Sélecteur d'événement
+        $selected_event = isset($_GET['event_id']) ? intval($_GET['event_id']) : 0;
+        $events = $database->get_results(
+            "SELECT id, name, date_start FROM {$database->get_table_name('events')} ORDER BY id DESC LIMIT 200"
+        );
+        
+        $families = [];
+        if ($selected_event) {
+            $families = $database->get_results(
+                "SELECT * FROM {$database->get_table_name('families')} WHERE event_id = %d ORDER BY status ASC, id DESC LIMIT 500",
+                [$selected_event]
+            );
+            // Charger les enfants et calculer le total de personnes de chaque dossier
+            foreach ($families as $family) {
+                $family->children = $database->get_results(
+                    "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC",
+                    [$family->id]
+                );
+                $adults = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name)) ? 2 : 1;
+                $guests = (int) $family->adult1_guests;
+                if ($adults === 2) {
+                    $guests += (int) $family->adult2_guests;
+                }
+                $family->total = $adults + count($family->children) + $guests;
+            }
+        }
+        
+        $families_url = admin_url('admin.php?page=qr-kermesse-families');
+        ?>
+        <div class="wrap">
+            <h1>Inscriptions à valider</h1>
+            <p>Les dossiers famille déposés via le code d'invitation attendent votre validation.
+               L'approbation crée <strong>un seul participant famille</strong> avec un QR code unique pour toute la famille.</p>
+            
+            <?php foreach ($messages as $msg): ?>
+                <div class="notice notice-success is-dismissible"><p><?php echo esc_html($msg); ?></p></div>
+            <?php endforeach; ?>
+            <?php foreach ($warnings as $warn): ?>
+                <div class="notice notice-warning is-dismissible"><p><?php echo esc_html($warn); ?></p></div>
+            <?php endforeach; ?>
+            <?php foreach ($errors as $err): ?>
+                <div class="notice notice-error is-dismissible"><p><?php echo esc_html($err); ?></p></div>
+            <?php endforeach; ?>
+            
+            <form method="get">
+                <input type="hidden" name="page" value="qr-kermesse-families">
+                <label for="families-event-select"><strong>Événement :</strong></label>
+                <select id="families-event-select" name="event_id" onchange="this.form.submit()">
+                    <option value="0">— Choisir un événement —</option>
+                    <?php foreach ($events as $ev): ?>
+                        <option value="<?php echo esc_attr($ev->id); ?>" <?php selected($selected_event, $ev->id); ?>>
+                            <?php echo esc_html('#' . $ev->id . ' — ' . $ev->name); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </form>
+            
+            <?php if ($selected_event && !empty($families)): ?>
+            <table class="widefat striped">
+                <thead>
+                    <tr>
+                        <th>Adulte 1 (+ invités)</th>
+                        <th>Adulte 2 (+ invités)</th>
+                        <th>Enfants</th>
+                        <th>Email</th>
+                        <th>École</th>
+                        <th>Total personnes</th>
+                        <th>Date</th>
+                        <th>Statut</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($families as $family): ?>
+                    <tr>
+                        <td><?php echo esc_html($family->adult1_first_name . ' ' . $family->adult1_last_name); ?> (<?php echo esc_html($family->adult1_guests); ?> inv.)</td>
+                        <td><?php echo (!empty($family->adult2_first_name) || !empty($family->adult2_last_name))
+                            ? esc_html(trim($family->adult2_first_name . ' ' . $family->adult2_last_name) . ' (' . $family->adult2_guests . ' inv.)')
+                            : '—'; ?></td>
+                        <td>
+                            <?php if (empty($family->children)): ?>
+                                —
+                            <?php else: ?>
+                                <ul style="margin:0;">
+                                <?php foreach ($family->children as $child): ?>
+                                    <li><?php echo esc_html($child->first_name . ' ' . $child->last_name . ($child->class_name ? ' — ' . $child->class_name : '')); ?></li>
+                                <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </td>
+                        <td><?php echo esc_html($family->email); ?></td>
+                        <td><?php echo esc_html($family->school ?: '—'); ?></td>
+                        <td><strong><?php echo esc_html($family->total); ?></strong></td>
+                        <td><?php echo esc_html(mysql2date('d/m/Y H:i', $family->created_at)); ?></td>
+                        <td>
+                            <?php if ($family->status === 'pending'): ?>
+                                <span style="background:#fff3cd;color:#664d03;padding:2px 8px;border-radius:4px;">En attente</span>
+                            <?php elseif ($family->status === 'approved'): ?>
+                                <span style="background:#d4edda;color:#155724;padding:2px 8px;border-radius:4px;">Approuvée</span>
+                            <?php else: ?>
+                                <span style="background:#f8d7da;color:#721c24;padding:2px 8px;border-radius:4px;">Rejetée</span>
+                            <?php endif; ?>
+                            <?php if (!empty($family->admin_note)): ?>
+                                <p style="font-size:0.85em;color:#666;margin:4px 0 0 0;">Note : <?php echo esc_html($family->admin_note); ?></p>
+                            <?php endif; ?>
+                            <?php if ($family->status === 'approved' && !empty($family->participant_id)): ?>
+                                <p style="font-size:0.85em;color:#666;margin:4px 0 0 0;">
+                                    Participant famille #<?php echo esc_html($family->participant_id); ?>
+                                    — <a href="<?php echo esc_url(admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $family->event_id)); ?>">voir</a>
+                                </p>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?php if ($family->status === 'pending'): ?>
+                                <form method="post" style="display:inline;" onsubmit="return confirm('Approuver ce dossier famille et créer le participant avec son QR code ?');">
+                                    <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                                    <input type="hidden" name="families_action" value="approve">
+                                    <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                    <button type="submit" class="button button-primary button-small">Approuver</button>
+                                </form>
+                                <form method="post" style="display:inline;margin-top:4px;" onsubmit="return confirm('Rejeter ce dossier famille ?');">
+                                    <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                                    <input type="hidden" name="families_action" value="reject">
+                                    <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                    <input type="text" name="admin_note" maxlength="500" placeholder="Note (facultatif)" style="width:140px;">
+                                    <button type="submit" class="button button-small button-link-delete">Rejeter</button>
+                                </form>
+                            <?php else: ?>
+                                —
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <?php elseif ($selected_event): ?>
+                <p>Aucun dossier famille pour cet événement.</p>
+            <?php else: ?>
+                <p>Sélectionnez un événement pour voir les dossiers famille à valider.</p>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+    
+    /**
+     * Approuver un dossier famille : créer UN participant famille (QR unique),
+     * l'associer au dossier, puis envoyer l'email de bienvenue avec le QR au titulaire.
+     * Retourne ['email' => ..., 'email_failed' => bool] ou WP_Error.
+     */
+    public function approve_family($family_id) {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('forbidden', 'Permissions insuffisantes');
+        }
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $family = $database->get_row(
+            "SELECT * FROM {$database->get_table_name('families')} WHERE id = %d",
+            [$family_id]
+        );
+        if (!$family) {
+            return new WP_Error('not_found', 'Dossier famille introuvable');
+        }
+        if ($family->status !== 'pending') {
+            return new WP_Error('invalid_state', 'Ce dossier a déjà été traité');
+        }
+        
+        $children = $database->get_results(
+            "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC",
+            [$family->id]
+        );
+        
+        // Total : adultes présents + enfants + invités cumulés des adultes présents
+        $has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
+        $adults = $has_adult2 ? 2 : 1;
+        $guests = (int) $family->adult1_guests;
+        if ($has_adult2) {
+            $guests += (int) $family->adult2_guests;
+        }
+        $total = $adults + count($children) + $guests;
+        
+        // Création du participant famille (UN seul QR pour toute la famille)
+        $security = QR_Kermesse_Security::get_instance();
+        $participant_id = $database->insert('participants', [
+            'event_id' => intval($family->event_id),
+            'name' => 'FAMILLE ' . $family->adult1_last_name,
+            'first_name' => $family->adult1_first_name,
+            'email' => $family->email,
+            'status' => 'registered',
+            'guest_quota' => $total,
+            'qr_code' => $security->generate_unique_qr_code('QRK', 10),
+            'modification_token' => $security->generate_secure_token(32),
+            'token_expires_at' => date('Y-m-d H:i:s', strtotime('+1 year')),
+            'school' => $family->school,
+            'source' => 'self_family',
+            'created_at' => current_time('mysql'),
+            'updated_at' => current_time('mysql')
+        ]);
+        if (!$participant_id) {
+            error_log('QR Kermesse: Échec création participant famille - ' . $database->get_last_error());
+            return new WP_Error('db_error', 'Échec de la création du participant famille');
+        }
+        
+        // Lier le participant au dossier et marquer approuvé
+        $database->update('families', [
+            'status' => 'approved',
+            'participant_id' => $participant_id,
+            'decided_at' => current_time('mysql'),
+            'updated_at' => current_time('mysql')
+        ], ['id' => $family->id]);
+        
+        // Email de bienvenue au titulaire avec le QR du dossier (type welcome, {{prenom}} = adulte 1)
+        $email_failed = true;
+        $email_error = '';
+        try {
+            if (class_exists('QR_Kermesse_Email')) {
+                $email_handler = QR_Kermesse_Email::get_instance();
+                $participant = $database->get_row(
+                    "SELECT p.*, e.name as event_name, e.date_start, e.date_end, e.location
+                     FROM {$database->get_table_name('participants')} p
+                     JOIN {$database->get_table_name('events')} e ON p.event_id = e.id
+                     WHERE p.id = %d",
+                    [$participant_id]
+                );
+                if ($participant) {
+                    $qr = $email_handler->generate_qr_code_image($participant->qr_code);
+                    $qr_image = $qr ? $qr['url'] : '';
+                    $modification_link = home_url('/qr-modify?token=' . $participant->modification_token);
+                    
+                    // Template de l'événement si personnalisé, sinon modèle par défaut 'welcome'
+                    $template = null;
+                    if (class_exists('QR_Kermesse_Email_Template')) {
+                        $tpl_handler = new QR_Kermesse_Email_Template();
+                        $template = $tpl_handler->get_by_event_type($family->event_id, 'welcome');
+                    }
+                    $body = ($template && !empty($template->body))
+                        ? $email_handler->process_email_variables($template->body, $participant, $qr_image, $modification_link)
+                        : $email_handler->process_email_variables(QR_Kermesse_Email_Template::default_body('welcome'), $participant, $qr_image, $modification_link);
+                    $subject = ($template && !empty($template->subject))
+                        ? $email_handler->process_email_variables($template->subject, $participant, $qr_image, $modification_link)
+                        : $email_handler->process_email_variables(QR_Kermesse_Email_Template::default_subject('welcome'), $participant, $qr_image, $modification_link);
+                    
+                    $sent = $email_handler->send_email($family->email, $subject, $body, [], ['max_attempts' => 1]);
+                    if (!empty($sent['success'])) {
+                        $email_failed = false;
+                        $database->update('participants',
+                            ['email_sent' => 1, 'email_sent_at' => current_time('mysql')],
+                            ['id' => $participant_id]
+                        );
+                    } else {
+                        $email_error = $sent['error'] ?? 'erreur inconnue';
+                    }
+                }
+            }
+        } catch (Exception $e) {
+            $email_error = $e->getMessage();
+        }
+        if ($email_failed) {
+            error_log('QR Kermesse: Envoi email famille échoué (participant #' . $participant_id . '): ' . $email_error);
+        }
+        
+        return ['participant_id' => $participant_id, 'email' => $family->email, 'email_failed' => $email_failed];
+    }
+    
+    /**
+     * Rejeter un dossier famille : statut 'rejected' + admin_note.
+     * Aucun email automatique ; le compteur du code n'est PAS restitué (simplicité).
+     */
+    public function reject_family($family_id, $admin_note = '') {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('forbidden', 'Permissions insuffisantes');
+        }
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $family = $database->get_row(
+            "SELECT id, status FROM {$database->get_table_name('families')} WHERE id = %d",
+            [$family_id]
+        );
+        if (!$family) {
+            return new WP_Error('not_found', 'Dossier famille introuvable');
+        }
+        if ($family->status !== 'pending') {
+            return new WP_Error('invalid_state', 'Ce dossier a déjà été traité');
+        }
+        
+        $database->update('families', [
+            'status' => 'rejected',
+            'admin_note' => mb_substr($admin_note, 0, 500),
+            'decided_at' => current_time('mysql'),
+            'updated_at' => current_time('mysql')
+        ], ['id' => $family->id]);
+        
+        return true;
     }
 }
 

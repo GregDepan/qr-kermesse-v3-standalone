@@ -215,7 +215,14 @@ if (class_exists('QR_Kermesse_Participants')) {
                             </div>
                         </td>
                         <td>
-                            <?php echo (isset($participant->source) && $participant->source === 'self') ? 'Self' : 'Admin'; ?>
+                            <?php
+                            $source_labels = [
+                                'self' => 'Self',
+                                'self_family' => 'Famille (self)'
+                            ];
+                            $src = isset($participant->source) ? $participant->source : 'admin';
+                            echo esc_html($source_labels[$src] ?? $src);
+                            ?>
                         </td>
                         <td>
                             <div class="contact-info">

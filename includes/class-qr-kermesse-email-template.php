@@ -29,7 +29,8 @@ class QR_Kermesse_Email_Template {
         'welcome' => 'Bienvenue à {{evenement}}',
         'reminder' => 'Rappel : {{evenement}}',
         'quota_approved' => 'Votre quota a été approuvé',
-        'quota_refused' => 'Votre demande de quota n\'a pas été acceptée'
+        'quota_refused' => 'Votre demande de quota n\'a pas été acceptée',
+        'family_approved' => 'Bienvenue à {{evenement}} — votre dossier famille est validé'
     ];
     
     public static $default_templates = [
@@ -160,6 +161,37 @@ class QR_Kermesse_Email_Template {
                 <div style='background: #f8f9fa; padding: 20px; text-align: center; border-top: 1px solid #eee;'>
                     <p style='margin: 0; font-size: 14px; color: #666;'>Merci de votre compréhension 🙏</p>
                     <p style='margin: 5px 0 0 0; font-size: 12px; color: #999;'>{{site_web}} • Année {{annee}}</p>
+                </div>
+            </div>
+        </div>",
+
+        'family_approved' => "
+        <div style='max-width: 600px; margin: 0 auto; font-family: Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 0; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.1);'>
+            <div style='background: rgba(255,255,255,0.95); margin: 2px; border-radius: 10px; overflow: hidden;'>
+                <div style='background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px 20px; text-align: center; color: white;'>
+                    <h1 style='margin: 0; font-size: 28px; font-weight: bold;'>🎉 Votre dossier famille est validé !</h1>
+                    <p style='margin: 10px 0 0 0; font-size: 16px; opacity: 0.9;'>{{date}} • {{lieu}}</p>
+                </div>
+                <div style='padding: 30px 20px;'>
+                    <p style='font-size: 18px; color: #333; margin: 0 0 20px 0;'>Bonjour <strong>{{prenom}}</strong>,</p>
+                    <p style='font-size: 16px; color: #555; line-height: 1.6; margin: 0 0 25px 0;'>
+                        Votre dossier famille pour <strong>{{evenement}}</strong> a été validé par l'organisateur.
+                        Votre QR code famille unique vous permet d'entrer avec toute votre famille.
+                    </p>
+                    <div style='background: #f8f9fa; border-radius: 8px; padding: 20px; margin: 25px 0; text-align: center; border-left: 4px solid #667eea;'>
+                        <h3 style='margin: 0 0 15px 0; color: #333; font-size: 18px;'>📱 Votre QR Code famille</h3>
+                        {{qr_image}}
+                        <p style='margin: 15px 0 5px 0; font-size: 14px; color: #666;'>Présentez ce code unique à l'entrée pour toute la famille</p>
+                        <p style='margin: 0; font-size: 12px; color: #999;'>Code : {{qr_code}}</p>
+                    </div>
+                    {{lien_modification}}
+                    <div style='background: #e3f2fd; border-radius: 8px; padding: 15px; margin: 20px 0;'>
+                        <p style='margin: 0; font-size: 14px; color: #1565c0;'><strong>💡 Conseil :</strong> Sauvegardez ce QR code sur votre téléphone ou imprimez cet email !</p>
+                    </div>
+                </div>
+                <div style='background: #f8f9fa; padding: 20px; text-align: center; border-top: 1px solid #eee;'>
+                    <p style='margin: 0; font-size: 14px; color: #666;'>À très bientôt ! 🌟</p>
+                    <p style='margin: 5px 0 0 0; font-size: 12px; color: #999;'>{{site_web}} • {{email_contact}}</p>
                 </div>
             </div>
         </div>"
