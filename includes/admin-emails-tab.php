@@ -247,20 +247,14 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
         echo '<div style="margin:10px 0 30px 0;">';
         echo '<strong>Aperçu en temps réel :</strong>';
         echo '<div id="preview_' . $editor_id . '" class="qrkermesse-email-preview" style="border:1px solid #ddd; background:#fafbfc; padding:15px; min-height:60px;"></div>';
+        // v3.0.19 : réinitialisation individuelle par template
+        echo '<p><a href="#" class="qrkermesse-reset-link" data-type="' . esc_attr($type) . '" data-nonce="' . esc_attr(wp_create_nonce('reset_qrkermesse_email')) . '" style="color:#d63638;font-size:12px;text-decoration:none;">↺ Réinitialiser « ' . esc_html($label) . ' » (remplace par le modèle par défaut)</a></p>';
         echo '</div>';
         echo '</div>';
         $first = false;
     }
     echo '<p><button class="button button-primary">💾 Sauvegarder les templates</button> ';
-    echo '<input type="hidden" name="qrkermesse_reset_nonce" value="' . esc_attr(wp_create_nonce('reset_qrkermesse_email')) . '" />';
-    echo '<label for="qrkermesse_reset_type" style="margin-left:10px;">Réinitialiser :</label> ';
-    echo '<select name="qrkermesse_reset_type" id="qrkermesse_reset_type">';
-    echo '<option value="">— choisir —</option>';
-    foreach ($types as $rkey => $rlabel) {
-        echo '<option value="' . esc_attr($rkey) . '">' . esc_html($rlabel) . '</option>';
-    }
-    echo '</select> ';
-    echo '<button type="submit" name="qrkermesse_reset_do" class="button">↺ Réinitialiser (remplace par le modèle par défaut)</button></p>';
+    echo '<p><button class="button button-primary">💾 Sauvegarder les templates</button></p>';
     // Bouton de test temporaire
     echo '<div style="margin-top:10px;">';
     echo '<label for="qrkermesse_test_email_type"><b>Envoyer un mail de test à l adresse admin du site :</b></label> ';
@@ -314,4 +308,18 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
     echo '<script>window.qrkermessePreviewVars = ' . json_encode($js_participant) . ';</script>';
     // Script JS centralisé pour la gestion des onglets, insertion variable et aperçu dynamique
     echo "<script>\njQuery(function($){\n\n    // Gestion des onglets\n    $('#qrkermesse-email-tabs li').on('click', function(){\n        var tab = $(this).data('tab');\n        $('#qrkermesse-email-tabs li').removeClass('active');\n        $(this).addClass('active');\n        $('.qrkermesse-email-tab-content').hide();\n        $('#tab_content_'+tab).show();\n        setTimeout(function(){ updatePreviewFor(tab); }, 100);\n    });\n\n    // Insertion variable dans l'éditeur actif\n    $('.qr-insert-var').on('click', function(){\n        var variable = $(this).data('var');\n        var activeTab = $('#qrkermesse-email-tabs li.active').data('tab');\n        if (!activeTab) { alert('Sélectionnez d\\'abord un onglet.'); return; }\n        var editorId = 'qrkermesse_email_' + activeTab;\n        // TinyMCE\n        if (typeof tinymce !== 'undefined' && tinymce.get(editorId) && !tinymce.get(editorId).isHidden()) {\n            tinymce.get(editorId).execCommand('mceInsertContent', false, variable);\n            tinymce.get(editorId).focus();\n            updatePreviewFor(activeTab);\n            return;\n        }\n        // Textarea fallback\n        var textarea = document.getElementById(editorId);\n        if (textarea) {\n            textarea.focus();\n            var start = textarea.selectionStart || 0;\n            var end = textarea.selectionEnd || 0;\n            var value = textarea.value;\n            textarea.value = value.substring(0, start) + variable + value.substring(end);\n            textarea.selectionStart = textarea.selectionEnd = start + variable.length;\n            updatePreviewFor(activeTab);\n        }\n    });\n\n    // Aperçu dynamique pour TinyMCE et textarea\n    function renderWithVars(str) {\n        var vars = window.qrkermessePreviewVars || {};\n        return str.replace(/\\{\\{(.*?)\\}\\}/g, function(m, key){\n            key = key.trim();\n            if(key==='qr_image' && vars[key]){\n                var val = vars[key];\n                // Si c'est une URL d'image probable\n                if (/^(https?:\\/\\/|\\/|data:image\\/:|.*\\\\.png$|.*\\\\.jpg$|.*\\\\.jpeg$|.*\\\\.gif$)/i.test(val)) {\n                    return '<img src=\"'+val+'\" alt=\"QR code\" style=\"max-width:120px;\">';\n                } else {\n                    // Affiche le code sous forme de texte\n                    return '<code style=\"background:#eee;padding:2px 6px;border-radius:3px;\">'+val+'</code>';\n                }\n            }\n            if(key==='lien_modification' && vars[key]){\n                // Affichage bouton pour l'aperçu\n                return '<a href=\"'+vars[key]+'\" target=\"_blank\" style=\"display:inline-block;padding:12px 24px;background:#0073aa;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:bold;font-size:16px;margin:10px 0;\">🔧 Voir/modifier mon accès</a>';\n            }\n            return vars[key] !== undefined ? vars[key] : m;\n        });\n    }\n    function updatePreviewFor(tab) {\n        var editorId = 'qrkermesse_email_' + tab;\n        var preview = $('#preview_' + editorId);\n        var content = '';\n        if (typeof tinymce !== 'undefined' && tinymce.get(editorId) && !tinymce.get(editorId).isHidden()) {\n            content = tinymce.get(editorId).getContent();\n        } else {\n            var textarea = document.getElementById(editorId);\n            if (textarea) content = textarea.value;\n        }\n        preview.html(renderWithVars(content));\n    }\n    // Sur chaque éditeur, lier l'événement\n    var allTabs = ['welcome','reminder','quota_approved','quota_refused'];\n    allTabs.forEach(function(tab){\n        var editorId = 'qrkermesse_email_' + tab;\n        // Pour TinyMCE\n        if (typeof tinymce !== 'undefined') {\n            $(document).on('tinymce-editor-init', function(e, editor) {\n                if (editor.id === editorId) {\n                    editor.on('keyup change', function(){ updatePreviewFor(tab); });\n                }\n            });\n            // Si déjà initialisé\n            if (tinymce.get(editorId)) {\n                tinymce.get(editorId).on('keyup change', function(){ updatePreviewFor(tab); });\n            }\n        }\n        // Pour textarea\n        $('#' + editorId).on('input', function(){ updatePreviewFor(tab); });\n        // Initialiser\n        updatePreviewFor(tab);\n    });\n});\n</script>";
+    // v3.0.19 : réinitialisation individuelle d'un template (bouton ↺ sous chaque éditeur)
+    echo '<script>
+    jQuery(function($){
+        $(".qrkermesse-reset-link").on("click", function(e){
+            e.preventDefault();
+            if (!confirm("Réinitialiser ce template ? Le contenu actuel sera perdu et remplacé par le modèle par défaut.")) return;
+            var f = jQuery("<form method=\"post\"/>").attr("action", location.href);
+            f.append(jQuery("<input type=\"hidden\" name=\"qrkermesse_reset_type\">").val(jQuery(this).data("type")));
+            f.append(jQuery("<input type=\"hidden\" name=\"qrkermesse_reset_nonce\">").val(jQuery(this).data("nonce")));
+            jQuery("body").append(f);
+            f.submit();
+        });
+    });
+    </script>';
 }
