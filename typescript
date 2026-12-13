@@ -1,0 +1,7 @@
+Script started on 2026-12-11 08:48:03+00:00 [COMMAND="gh auth refresh -h github.com -s workflow < /dev/null" <not executed on terminal>]
+
+[0;33m![0m First copy your one-time code: [0;1;39m4BB5-36C0[0m
+[0;1;39mOpen this URL[0m to continue in your web browser: https://github.com/login/device
+context deadline exceeded
+
+Script done on 2026-12-11 09:03:03+00:00 [COMMAND_EXIT_CODE="1"]

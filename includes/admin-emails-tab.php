@@ -6,13 +6,57 @@ if (!defined('ABSPATH')) exit;
  * Affichage de l'onglet Emails dans la gestion d'événement (éditeur WYSIWYG par type)
  * @param int $event_id
  */
+/**
+ * v3.0.18 : Liste blanche de tags/attributs pour les templates email.
+ * wp_kses_post supprime <style> et plusieurs attributs de mise en page — c'est ce qui
+ * cassait les templates dès qu'on les sauvegardait. Ici : tout conserver, sinon filtrer.
+ */
+function qr_kermesse_email_kses_allowed() {
+    $allowed = wp_kses_allowed_html('post');
+    // Attributs de mise en page autorisés sur tous les tags
+    $extra_attrs = ['style' => true, 'class' => true, 'id' => true, 'width' => true, 'height' => true,
+        'align' => true, 'valign' => true, 'bgcolor' => true, 'cellpadding' => true, 'cellspacing' => true,
+        'border' => true, 'role' => true, 'target' => true, 'dir' => true, 'colspan' => true, 'rowspan' => true];
+    foreach ($allowed as $tag => $attrs) {
+        if (is_array($attrs)) {
+            $allowed[$tag] = array_merge($attrs, $extra_attrs);
+        }
+    }
+    // Balises complètes utiles dans un mail HTML
+    $allowed['style'] = ['type' => true];
+    $allowed['html'] = ['lang' => true];
+    $allowed['head'] = true;
+    $allowed['body'] = ['bgcolor' => true];
+    $allowed['meta'] = ['charset' => true];
+    $allowed['title'] = true;
+    return $allowed;
+}
+
 function qr_kermesse_admin_event_emails_tab($event_id) {
     require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email-template.php';
     echo '<div class="wrap"><h2>📧 Gestion des emails pour l\'événement #' . intval($event_id) . '</h2>';
     echo '<p>Éditez les templates d\'emails pour cet événement :</p>';
 
+    // v3.0.18 : Réinitialisation d'un template (récupérer le modèle par défaut)
+    if (!empty($_POST['qrkermesse_reset_nonce']) && wp_verify_nonce($_POST['qrkermesse_reset_nonce'], 'reset_qrkermesse_email')
+        && !empty($_POST['qrkermesse_reset_type'])) {
+        $reset_type = sanitize_key($_POST['qrkermesse_reset_type']);
+        if (in_array($reset_type, ['welcome','reminder','quota_approved','quota_refused'], true)) {
+            $t = new QR_Kermesse_Email_Template();
+            $existing = $t->get_by_event_type($event_id, $reset_type);
+            if ($existing) {
+                $t->delete($existing->id);
+                echo '<div class="notice notice-success is-dismissible"><p>Template « ' . esc_html($reset_type) . ' » réinitialisé — le modèle par défaut est de nouveau utilisé.</p></div>';
+            } else {
+                echo '<div class="notice notice-info is-dismissible"><p>Ce template utilisait déjà le modèle par défaut.</p></div>';
+            }
+        }
+    }
+
     // Gestion de la soumission du formulaire
-    if (!empty($_POST['qrkermesse_emails_nonce']) && wp_verify_nonce($_POST['qrkermesse_emails_nonce'], 'save_qrkermesse_emails')) {
+    // ⚠️ si une réinitialisation est demandée, on ne sauvegarde pas les templates (le reset prime)
+    if (!empty($_POST['qrkermesse_emails_nonce']) && wp_verify_nonce($_POST['qrkermesse_emails_nonce'], 'save_qrkermesse_emails')
+        && empty($_POST['qrkermesse_reset_type'])) {
         require_once QR_KERMESSE_PATH . 'includes/class-qr-kermesse-email-template.php';
         $email_template = new QR_Kermesse_Email_Template();
         $types = [
@@ -31,7 +75,9 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
                 $success = false;
                 continue;
             }
-            $content = wp_kses_post($_POST[$editor_id]);
+            // v3.0.18 : allowlist email — ne PAS supprimer <style> ni les attributs de mise en page
+            $allowed = qr_kermesse_email_kses_allowed();
+            $content = wp_kses(wp_unslash($_POST[$editor_id]), $allowed);
             $subject = isset($_POST[$subject_id]) ? sanitize_text_field($_POST[$subject_id]) : $label;
             $existing = $email_template->get_by_event_type($event_id, $type);
             $data = [
@@ -192,7 +238,10 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
             'textarea_name' => $editor_id,
             'media_buttons' => false,
             'textarea_rows' => 8,
-            'teeny' => true
+            'teeny' => true,
+            // v3.0.18 : TinyMCE ne doit pas réécrire le HTML des templates
+            'tinymce' => ['wpautop' => false],
+            'wpautop' => false,
         ]);
         // Aperçu en temps réel
         echo '<div style="margin:10px 0 30px 0;">';
@@ -202,7 +251,16 @@ function qr_kermesse_admin_event_emails_tab($event_id) {
         echo '</div>';
         $first = false;
     }
-    echo '<p><button class="button button-primary">💾 Sauvegarder les templates</button></p>';
+    echo '<p><button class="button button-primary">💾 Sauvegarder les templates</button> ';
+    echo '<input type="hidden" name="qrkermesse_reset_nonce" value="' . esc_attr(wp_create_nonce('reset_qrkermesse_email')) . '" />';
+    echo '<label for="qrkermesse_reset_type" style="margin-left:10px;">Réinitialiser :</label> ';
+    echo '<select name="qrkermesse_reset_type" id="qrkermesse_reset_type">';
+    echo '<option value="">— choisir —</option>';
+    foreach ($types as $rkey => $rlabel) {
+        echo '<option value="' . esc_attr($rkey) . '">' . esc_html($rlabel) . '</option>';
+    }
+    echo '</select> ';
+    echo '<button type="submit" name="qrkermesse_reset_do" class="button">↺ Réinitialiser (remplace par le modèle par défaut)</button></p>';
     // Bouton de test temporaire
     echo '<div style="margin-top:10px;">';
     echo '<label for="qrkermesse_test_email_type"><b>Envoyer un mail de test à l adresse admin du site :</b></label> ';
