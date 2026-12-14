@@ -1253,7 +1253,7 @@ class QR_Kermesse_Public {
         
         // POST : traitement de la modification famille
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['family_modify_submit'])) {
-            $this->process_family_modification($participant, $token);
+            wp_redirect($this->process_family_modification($participant, $token));
             exit;
         }
         
@@ -1376,10 +1376,25 @@ class QR_Kermesse_Public {
                 <h1>Modifier mon dossier famille</h1>
                 <p class="event-name"><?php echo esc_html($participant->event_name); ?></p>
                 
+                <?php if (!empty($family->pending_changes)): ?>
+                    <div style="background:#fff3cd;color:#664d03;padding:12px;border-radius:6px;margin-bottom:16px;">
+                        Des modifications sont en attente de validation ; une nouvelle soumission remplacera la proposition.
+                    </div>
+                <?php endif; ?>
                 <?php if (isset($_GET['success'])): ?>
+                    <?php if (isset($_GET['changes_saved'])): ?>
+                    <div style="background:#d4edda;color:#155724;padding:12px;border-radius:6px;margin-bottom:16px;">
+                        Vos modifications ont été enregistrées. Elles seront appliquées après validation par l'organisateur.
+                    </div>
+                    <?php elseif (isset($_GET['nochange'])): ?>
+                    <div style="background:#e2e3e5;color:#383d41;padding:12px;border-radius:6px;margin-bottom:16px;">
+                        Aucun changement détecté.
+                    </div>
+                    <?php else: ?>
                     <div style="background:#d4edda;color:#155724;padding:12px;border-radius:6px;margin-bottom:16px;">
                         Votre dossier famille a été mis à jour.
                     </div>
+                    <?php endif; ?>
                 <?php elseif (isset($_GET['error'])): ?>
                     <div style="background:#f8d7da;color:#721c24;padding:12px;border-radius:6px;margin-bottom:16px;">
                         Une erreur est survenue. Veuillez réessayer.
@@ -1439,8 +1454,8 @@ class QR_Kermesse_Public {
                     </div>
                     <button type="button" class="btn-secondary" onclick="addChildRow()">+ Ajouter un autre enfant</button>
                     
-                    <p class="note">Le total de personnes (adultes + enfants + invités) sera recalculé
-                    automatiquement et votre QR code famille restera valable.</p>
+                    <p class="note">Toute modification sera enregistrée puis appliquée après validation
+                    par l'organisateur ; votre QR code famille reste valable en attendant.</p>
                     
                     <button type="submit" class="btn">Enregistrer les modifications</button>
                 </form>
@@ -1480,7 +1495,8 @@ class QR_Kermesse_Public {
     }
     
     /**
-     * Traiter la soumission de modification d'un dossier famille
+     * Traiter la soumission de modification d'un dossier famille.
+     * Retourne l'URL de redirection après traitement.
      */
     private function process_family_modification($participant, $token) {
         if (!wp_verify_nonce($_POST['nonce'] ?? '', 'qr_modify_family')) {
@@ -1557,6 +1573,63 @@ class QR_Kermesse_Public {
         // Le nombre d'invités de l'adulte 2 n'est pris en compte que si l'adulte 2 est présent
         $has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
 
+        // Dossier approuvé → les changements sont enregistrés comme PROPOSITION en attente :
+        // les données validées (enfants, invités, quota, QR) restent actives jusqu'à validation admin.
+        if ($family->status === 'approved') {
+            $normalize = function ($list, $with_class) {
+                $out = [];
+                foreach ($list as $item) {
+                    $row = ['first_name' => trim($item['first_name']), 'last_name' => trim($item['last_name'])];
+                    if ($with_class) {
+                        $row['class_name'] = trim((string) ($item['class_name'] ?? ''));
+                    }
+                    $out[] = $row;
+                }
+                return $out;
+            };
+
+            $current_children = $normalize(array_map(function ($c) {
+                return ['first_name' => (string) $c->first_name, 'last_name' => (string) $c->last_name, 'class_name' => (string) $c->class_name];
+            }, $this->get_family_children($family->id)), true);
+            $current_guests = $normalize(array_map(function ($g) {
+                return ['first_name' => (string) $g->first_name, 'last_name' => (string) $g->last_name];
+            }, $this->database->get_results(
+                "SELECT * FROM {$this->database->get_table_name('family_guests')} WHERE family_id = %d ORDER BY id ASC",
+                [$family->id]
+            )), false);
+
+            // Si l'événement n'autorise pas les invités, la proposition conserve les invités actuels
+            $proposal_guests = $guests_enabled ? $guests : $current_guests;
+
+            $current_adult2_email = trim((string) ($family->adult2_email ?? ''));
+            $proposal_adult2_email = $has_adult2 ? $adult2_email : $current_adult2_email;
+
+            $changed = ($proposal_adult2_email !== $current_adult2_email)
+                || ($normalize($children, true) !== $current_children)
+                || ($normalize($proposal_guests, false) !== $current_guests);
+
+            if (!$changed) {
+                return add_query_arg(['token' => $token, 'success' => 1, 'nochange' => 1], home_url('/qr-modify'));
+            }
+
+            $proposal = [
+                'adult2_first_name' => (string) $family->adult2_first_name,
+                'adult2_last_name' => (string) $family->adult2_last_name,
+                'adult2_email' => $proposal_adult2_email,
+                'children' => $children,
+                'guests' => $proposal_guests
+            ];
+            // Une nouvelle soumission REMPLACE la proposition précédente
+            $this->database->update('families', [
+                'pending_changes' => wp_json_encode($proposal),
+                'pending_changes_at' => current_time('mysql'),
+                'updated_at' => current_time('mysql')
+            ], ['id' => $family->id]);
+
+            return add_query_arg(['token' => $token, 'success' => 1, 'changes_saved' => 1], home_url('/qr-modify'));
+        }
+
+        // Dossier jamais approuvé : même logique que la première demande (application directe)
         // Mise à jour du dossier
         $family_data = [
             'updated_at' => current_time('mysql')
@@ -1597,8 +1670,7 @@ class QR_Kermesse_Public {
             'updated_at' => current_time('mysql')
         ], ['id' => $participant->id]);
         
-        wp_redirect(add_query_arg(['token' => $token, 'success' => 1], home_url('/qr-modify')));
-        exit;
+        return add_query_arg(['token' => $token, 'success' => 1], home_url('/qr-modify'));
     }
     
     /**

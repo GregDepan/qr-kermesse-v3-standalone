@@ -386,7 +386,7 @@ case 'modify_family': {
     $ok0 = (int) $p->guest_quota === 4; // 2 adultes + 2 enfants
 
     // Modification : enfants recalculés + enfant Max supprimé + enfant Nina ajouté
-    // (2 adultes + 2 enfants [Zoé, Nina] = 4 attendu, sans invités nommés)
+    // → désormais enregistré comme PROPOSITION (données approuvées inchangées jusqu'à application admin)
     $GLOBALS['qrk_modify_ctx'] = [
         'family_id' => $family->id,
         'participant_id' => $res['participant_id'],
@@ -401,16 +401,36 @@ case 'modify_family': {
             "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC", [$ctx['family_id']]);
         $p2 = $database->get_row("SELECT * FROM {$database->get_table_name('participants')} WHERE id = %d", [$ctx['participant_id']]);
         $names = array_map(function ($ch) { return $ch->first_name; }, $children);
-        $ok = $family2
-            && (int) $family2->adult1_guests === 0 && (int) $family2->adult2_guests === 0
+        $proposal = json_decode((string) $family2->pending_changes, true);
+        // 1) Proposition stockée (enfants Zoé+Nina), données approuvées inchangées (Zoé+Max), quota inchangé
+        $ok = $family2 && !empty($family2->pending_changes)
+            && is_array($proposal) && count($proposal['children']) === 2
+            && $proposal['children'][0]['first_name'] === 'Zoé' && $proposal['children'][1]['first_name'] === 'Nina'
             && count($children) === 2
-            && in_array('Zoé', $names) && in_array('Nina', $names) && !in_array('Max', $names)
-            && (int) $p2->guest_quota === 4
+            && in_array('Zoé', $names) && in_array('Max', $names) && !in_array('Nina', $names)
+            && (int) $p2->guest_quota === $ctx['quota_before']
             && $p2->qr_code === $ctx['qr_before'];
-        echo ($ok ? 'PASS' : 'FAIL') . " [modify_family] quota {$ctx['quota_before']}→{$p2->guest_quota} (attendu 4), enfants=" .
+        echo ($ok ? 'PASS' : 'FAIL') . " [modify_family] proposition stockée, quota inchangé {$ctx['quota_before']}→{$p2->guest_quota}, enfants approuvés=" .
             count($children) . " (" . implode(',', $names) . "), QR inchangé=" .
             ($p2->qr_code === $ctx['qr_before'] ? 'oui' : 'non') . "\n";
         if (!$ok) { $failures++; }
+
+        // 2) Application par l'admin → enfants remplacés (Zoé, Nina), quota 4
+        $admin = QR_Kermesse_Admin::get_instance();
+        $res = $admin->apply_family_changes($ctx['family_id']);
+        $family3 = $database->get_row("SELECT * FROM {$database->get_table_name('families')} WHERE id = %d", [$ctx['family_id']]);
+        $children2 = $database->get_results(
+            "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC", [$ctx['family_id']]);
+        $p3 = $database->get_row("SELECT * FROM {$database->get_table_name('participants')} WHERE id = %d", [$ctx['participant_id']]);
+        $names2 = array_map(function ($ch) { return $ch->first_name; }, $children2);
+        $ok2 = !is_wp_error($res) && (int) $res['total'] === 4
+            && count($children2) === 2 && in_array('Zoé', $names2) && in_array('Nina', $names2) && !in_array('Max', $names2)
+            && (int) $p3->guest_quota === 4 && $p3->qr_code === $ctx['qr_before']
+            && empty($family3->pending_changes);
+        echo ($ok2 ? 'PASS' : 'FAIL') . " [modify_family] application admin: quota {$ctx['quota_before']}→{$p3->guest_quota} (attendu 4), enfants=" .
+            count($children2) . " (" . implode(',', $names2) . "), QR inchangé=" .
+            ($p3->qr_code === $ctx['qr_before'] ? 'oui' : 'non') . "\n";
+        if (!$ok2) { $failures++; }
     });
 
     $nonce = wp_create_nonce('qr_modify_family');

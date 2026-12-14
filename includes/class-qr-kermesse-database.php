@@ -474,6 +474,19 @@ class QR_Kermesse_Database {
     }
     
     /**
+     * Exécuter une requête SQL brute (UPDATE/DELETE avec paramètres préparés)
+     * Retourne le nombre de lignes affectées.
+     */
+    public function query($sql, $params = []) {
+        if (!empty($params)) {
+            $sql = $this->wpdb->prepare($sql, $params);
+        }
+        
+        $this->wpdb->query($sql);
+        return (int) $this->wpdb->rows_affected;
+    }
+    
+    /**
      * Générer un code d'inscription sécurisé (12 caractères, MAJUSCULES,
      * sans caractères ambigus 0/O/1/l/I)
      */
@@ -739,6 +752,19 @@ class QR_Kermesse_Database {
             }
 
             update_option('qr_kermesse_db_version', '3.4.2');
+        }
+
+        // Migration 3.4.3 : propositions de modification de dossier famille (validation admin)
+        if (version_compare($current_version, '3.4.3', '<')) {
+            $families_columns_343 = $this->wpdb->get_col("DESCRIBE {$this->tables['families']}");
+            if (!in_array('pending_changes', $families_columns_343)) {
+                $this->wpdb->query("ALTER TABLE {$this->tables['families']} ADD COLUMN pending_changes longtext NULL AFTER admin_note");
+            }
+            if (!in_array('pending_changes_at', $families_columns_343)) {
+                $this->wpdb->query("ALTER TABLE {$this->tables['families']} ADD COLUMN pending_changes_at datetime NULL AFTER pending_changes");
+            }
+
+            update_option('qr_kermesse_db_version', '3.4.3');
         }
     }
 

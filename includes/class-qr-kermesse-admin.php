@@ -2607,6 +2607,7 @@ class QR_Kermesse_Admin {
                 <thead>
                     <tr>
                         <th>Code</th>
+                        <th>Lien d'invitation</th>
                         <th>Groupe scolaire</th>
                         <th>Utilisations</th>
                         <th>Statut</th>
@@ -2616,14 +2617,23 @@ class QR_Kermesse_Admin {
                 </thead>
                 <tbody>
                 <?php if (empty($codes)): ?>
-                    <tr><td colspan="6">Aucun code pour cet événement.</td></tr>
+                    <tr><td colspan="7">Aucun code pour cet événement.</td></tr>
                 <?php else: ?>
-                    <?php foreach ($codes as $code): ?>
+                    <?php foreach ($codes as $code):
+                        $code_link = home_url('/?inscription_kermesse=' . rawurlencode($code->code));
+                    ?>
                     <tr>
                         <td>
                             <code style="font-size:14px;font-weight:bold;"><?php echo esc_html($code->code); ?></code>
                             <button type="button" class="button button-small qr-copy-code" data-code="<?php echo esc_attr($code->code); ?>"
                                     title="Copier le code">📋 Copier</button>
+                        </td>
+                        <td style="max-width:320px;">
+                            <span class="qrk-code-link" style="display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;"><?php echo esc_html($code_link); ?></span>
+                            <?php if ((int) $code->active === 1): ?>
+                            <button type="button" class="button button-small qr-copy-link" data-link="<?php echo esc_attr($code_link); ?>"
+                                    title="Copier le lien complet">📋 Copier le lien</button>
+                            <?php endif; ?>
                         </td>
                         <td><?php echo esc_html($code->label ?: '—'); ?></td>
                         <td><?php echo esc_html($code->used_count . ' / ' . $code->max_uses); ?></td>
@@ -2662,16 +2672,34 @@ class QR_Kermesse_Admin {
         </div>
         
         <script>
+        function qrkCopyText(text, btn) {
+            function done() {
+                var old = btn.textContent;
+                btn.textContent = '✔ Copié';
+                setTimeout(function() { btn.textContent = old; }, 1500);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(done);
+            } else {
+                var tmp = document.createElement('textarea');
+                tmp.value = text;
+                tmp.style.position = 'fixed';
+                tmp.style.opacity = '0';
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand('copy');
+                document.body.removeChild(tmp);
+                done();
+            }
+        }
         document.querySelectorAll('.qr-copy-code').forEach(function(btn) {
             btn.addEventListener('click', function() {
-                var code = this.getAttribute('data-code');
-                if (navigator.clipboard) {
-                    navigator.clipboard.writeText(code);
-                    var old = this.textContent;
-                    this.textContent = '✔ Copié';
-                    var self = this;
-                    setTimeout(function() { self.textContent = old; }, 1500);
-                }
+                qrkCopyText(this.getAttribute('data-code'), this);
+            });
+        });
+        document.querySelectorAll('.qr-copy-link').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                qrkCopyText(this.getAttribute('data-link'), this);
             });
         });
         </script>
@@ -2722,6 +2750,81 @@ class QR_Kermesse_Admin {
                         $errors[] = $result->get_error_message();
                     } else {
                         $messages[] = 'Dossier famille rejeté. Aucun email automatique n\'a été envoyé.';
+                    }
+                } elseif ($action === 'apply_changes') {
+                    $result = $this->apply_family_changes($family_id);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Modifications appliquées : le dossier et le participant famille ont été mis à jour (nouveau total : ' . $result['total'] . ' personnes).';
+                    }
+                } elseif ($action === 'reject_changes') {
+                    $note = sanitize_textarea_field($_POST['admin_note'] ?? '');
+                    $result = $this->reject_family_changes($family_id, $note);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Modifications proposées rejetées. Les données approuvées restent inchangées et aucun email n\'a été envoyé.';
+                    }
+                } elseif ($action === 'delete') {
+                    $result = $this->delete_family($family_id);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Dossier famille supprimé'
+                            . ($result['participant_removed'] ? ' et participant famille retiré.' : '.');
+                    }
+                } elseif ($action === 'bulk_approve') {
+                    $raw_ids = is_array($_POST['family_ids'] ?? null) ? $_POST['family_ids'] : explode(',', (string) ($_POST['family_ids'] ?? ''));
+                    $ids = array_filter(array_map('intval', (array) $raw_ids));
+                    $approved = 0;
+                    $failed = [];
+                    foreach ($ids as $id) {
+                        $row = $database->get_row(
+                            "SELECT status FROM {$database->get_table_name('families')} WHERE id = %d",
+                            [$id]
+                        );
+                        if (!$row || $row->status !== 'pending') {
+                            continue; // ignore silencieusement les dossiers non pending
+                        }
+                        $result = $this->approve_family($id);
+                        if (is_wp_error($result)) {
+                            $failed[] = '#' . $id;
+                        } else {
+                            $approved++;
+                            if (!empty($result['email_failed'])) {
+                                $warnings[] = 'Approbation du dossier #' . $id . ' enregistrée, MAIS l\'envoi de l\'email a échoué pour ' . $result['email'] . '.';
+                            }
+                        }
+                    }
+                    if ($approved > 0) {
+                        $messages[] = $approved . ' dossier(s) approuvé(s).';
+                    }
+                    if (!empty($failed)) {
+                        $errors[] = 'Échec pour : ' . implode(', ', $failed) . '.';
+                    }
+                    if ($approved === 0 && empty($failed)) {
+                        $warnings[] = 'Aucun dossier en attente parmi la sélection.';
+                    }
+                } elseif ($action === 'bulk_delete') {
+                    $raw_ids = is_array($_POST['family_ids'] ?? null) ? $_POST['family_ids'] : explode(',', (string) ($_POST['family_ids'] ?? ''));
+                    $ids = array_filter(array_map('intval', (array) $raw_ids));
+                    $deleted = 0;
+                    $removed = 0;
+                    foreach ($ids as $id) {
+                        $result = $this->delete_family($id);
+                        if (is_wp_error($result)) {
+                            continue;
+                        }
+                        $deleted++;
+                        if ($result['participant_removed']) {
+                            $removed++;
+                        }
+                    }
+                    if ($deleted > 0) {
+                        $messages[] = sprintf('%d dossier(s) supprimé(s), %d participant(s) retiré(s).', $deleted, $removed);
+                    } else {
+                        $warnings[] = 'Aucun dossier supprimé.';
                     }
                 }
             }
@@ -2793,9 +2896,10 @@ class QR_Kermesse_Admin {
             <?php endif; ?>
             
             <?php if ($selected_event && !empty($families)): ?>
-            <table class="widefat striped">
+            <table class="widefat striped" id="qrk-families-table">
                 <thead>
                     <tr>
+                        <th style="width:2em;"><input type="checkbox" id="qrk-select-all" title="Tout cocher"></th>
                         <th>Adulte 1</th>
                         <th>Adulte 2</th>
                         <th>Enfants</th>
@@ -2809,8 +2913,12 @@ class QR_Kermesse_Admin {
                     </tr>
                 </thead>
                 <tbody>
-                <?php foreach ($families as $family): ?>
+                <?php foreach ($families as $family):
+                    $proposal = $this->get_family_pending_proposal($family);
+                    $diff = $proposal ? $this->build_family_changes_diff($family, $proposal) : null;
+                ?>
                     <tr>
+                        <td><input type="checkbox" class="qrk-family-check" value="<?php echo esc_attr($family->id); ?>"></td>
                         <td><?php echo esc_html($family->adult1_first_name . ' ' . $family->adult1_last_name); ?></td>
                         <td><?php echo (!empty($family->adult2_first_name) || !empty($family->adult2_last_name))
                             ? esc_html(trim($family->adult2_first_name . ' ' . $family->adult2_last_name))
@@ -2851,6 +2959,9 @@ class QR_Kermesse_Admin {
                             <?php else: ?>
                                 <span style="background:#f8d7da;color:#721c24;padding:2px 8px;border-radius:4px;">Rejetée</span>
                             <?php endif; ?>
+                            <?php if ($proposal): ?>
+                                <span style="background:#cfe2ff;color:#084298;padding:2px 8px;border-radius:4px;margin-left:4px;">Modification en attente</span>
+                            <?php endif; ?>
                             <?php if (!empty($family->admin_note)): ?>
                                 <p style="font-size:0.85em;color:#666;margin:4px 0 0 0;">Note : <?php echo esc_html($family->admin_note); ?></p>
                             <?php endif; ?>
@@ -2876,20 +2987,121 @@ class QR_Kermesse_Admin {
                                     <input type="text" name="admin_note" maxlength="500" placeholder="Note (facultatif)" style="width:140px;">
                                     <button type="submit" class="button button-small button-link-delete">Rejeter</button>
                                 </form>
-                            <?php else: ?>
-                                —
                             <?php endif; ?>
+                            <?php if ($proposal): ?>
+                                <button type="button" class="button button-small" style="display:block;margin-top:4px;"
+                                        onclick="qrkToggleChanges(<?php echo esc_attr($family->id); ?>)">Voir les modifications</button>
+                            <?php endif; ?>
+                            <form method="post" style="display:inline;margin-top:4px;" onsubmit="return confirm('Supprimer ce dossier famille ? Le participant famille associé (et son QR code) sera également retiré. Cette action est définitive.');">
+                                <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                                <input type="hidden" name="families_action" value="delete">
+                                <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                <button type="submit" class="button button-small button-link-delete">Supprimer</button>
+                            </form>
                         </td>
                     </tr>
+                    <?php if ($diff): ?>
+                    <tr class="qrk-changes-row" id="qrk-changes-row-<?php echo esc_attr($family->id); ?>" style="display:none;">
+                        <td colspan="11" style="background:#f6f8fa;">
+                            <p style="margin-top:0;"><strong>Modifications proposées par la famille
+                                <?php if (!empty($family->pending_changes_at)): ?>(soumises le <?php echo esc_html(mysql2date('d/m/Y H:i', $family->pending_changes_at)); ?>)<?php endif; ?>
+                                — les données actuellement approuvées restent actives jusqu'à application.</strong></p>
+                            <table class="widefat" style="max-width:900px;">
+                                <thead><tr>
+                                    <th style="width:120px;">Élément</th>
+                                    <th>Ancien (approuvé)</th>
+                                    <th>Nouveau (proposé)</th>
+                                </tr></thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Adulte 2</strong></td>
+                                        <td><?php echo esc_html($diff['adult2']['old'] ?: '—'); ?></td>
+                                        <td><?php echo esc_html($diff['adult2']['new'] ?: '—'); ?></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Enfants</strong></td>
+                                        <td><?php echo $diff['children']['old'] ? '<ul style="margin:0;"><li>' . implode('</li><li>', array_map('esc_html', $diff['children']['old'])) . '</li></ul>' : '—'; ?></td>
+                                        <td><?php echo $diff['children']['new'] ? '<ul style="margin:0;"><li>' . implode('</li><li>', array_map('esc_html', $diff['children']['new'])) . '</li></ul>' : '—'; ?></td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Invités</strong></td>
+                                        <td><?php echo $diff['guests']['old'] ? '<ul style="margin:0;"><li>' . implode('</li><li>', array_map('esc_html', $diff['guests']['old'])) . '</li></ul>' : '—'; ?></td>
+                                        <td><?php echo $diff['guests']['new'] ? '<ul style="margin:0;"><li>' . implode('</li><li>', array_map('esc_html', $diff['guests']['new'])) . '</li></ul>' : '—'; ?></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <form method="post" style="display:inline;margin:10px 4px 0 0;" onsubmit="return confirm('Appliquer ces modifications au dossier et au participant famille ?');">
+                                <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                                <input type="hidden" name="families_action" value="apply_changes">
+                                <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                <button type="submit" class="button button-primary button-small">Appliquer</button>
+                            </form>
+                            <form method="post" style="display:inline;margin-top:10px;" onsubmit="return confirm('Rejeter ces modifications proposées ?');">
+                                <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                                <input type="hidden" name="families_action" value="reject_changes">
+                                <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                <input type="text" name="admin_note" maxlength="500" placeholder="Note (facultatif)" style="width:140px;">
+                                <button type="submit" class="button button-small button-link-delete">Rejeter</button>
+                            </form>
+                        </td>
+                    </tr>
+                    <?php endif; ?>
                 <?php endforeach; ?>
                 </tbody>
             </table>
+            
+            <form method="post" style="margin-top:12px;" onsubmit="return qrkBulkSubmit(this, 'Approuver la sélection ? Les dossiers non en attente seront ignorés.');">
+                <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                <input type="hidden" name="families_action" value="bulk_approve">
+                <input type="hidden" name="family_ids" value="">
+                <button type="submit" class="button button-primary">Approuver la sélection</button>
+            </form>
+            <form method="post" style="margin-top:8px;" onsubmit="return qrkBulkSubmit(this, 'Supprimer la sélection ? Le participant famille associé (et son QR code) de chaque dossier sera également retiré. Cette action est définitive.');">
+                <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                <input type="hidden" name="families_action" value="bulk_delete">
+                <input type="hidden" name="family_ids" value="">
+                <button type="submit" class="button button-link-delete">Supprimer la sélection</button>
+            </form>
             <?php elseif ($selected_event): ?>
                 <p>Aucun dossier famille pour cet événement.</p>
             <?php else: ?>
                 <p>Sélectionnez un événement pour voir les dossiers famille à valider.</p>
             <?php endif; ?>
         </div>
+        
+        <script>
+        function qrkToggleChanges(familyId) {
+            var row = document.getElementById('qrk-changes-row-' + familyId);
+            if (row) {
+                row.style.display = (row.style.display === 'none') ? '' : 'none';
+            }
+        }
+        (function() {
+            var selectAll = document.getElementById('qrk-select-all');
+            if (selectAll) {
+                selectAll.addEventListener('change', function() {
+                    document.querySelectorAll('#qrk-families-table .qrk-family-check').forEach(function(cb) {
+                        cb.checked = selectAll.checked;
+                    });
+                });
+            }
+        })();
+        function qrkBulkSubmit(form, confirmMessage) {
+            var ids = [];
+            document.querySelectorAll('#qrk-families-table .qrk-family-check:checked').forEach(function(cb) {
+                ids.push(cb.value);
+            });
+            if (ids.length === 0) {
+                alert('Veuillez cocher au moins un dossier.');
+                return false;
+            }
+            if (!confirm(confirmMessage)) {
+                return false;
+            }
+            form.querySelector('input[name="family_ids"]').value = ids.join(',');
+            return true;
+        }
+        </script>
         <?php
     }
     
@@ -3043,6 +3255,252 @@ class QR_Kermesse_Admin {
         ], ['id' => $family->id]);
         
         return true;
+    }
+    
+    /**
+     * Décoder la proposition de modification en attente d'un dossier famille.
+     * Retourne un tableau associatif ou null si aucune proposition valide.
+     */
+    private function get_family_pending_proposal($family) {
+        if (empty($family->pending_changes)) {
+            return null;
+        }
+        $proposal = json_decode((string) $family->pending_changes, true);
+        return is_array($proposal) ? $proposal : null;
+    }
+    
+    /**
+     * Construire le diff Ancien → Nouveau d'une proposition de modification
+     * (adulte 2, enfants, invités).
+     */
+    private function build_family_changes_diff($family, $proposal) {
+        // Adulte 2
+        $old_has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
+        $old_adult2 = $old_has_adult2 ? trim($family->adult2_first_name . ' ' . $family->adult2_last_name) : '';
+        if ($old_adult2 !== '' && !empty($family->adult2_email)) {
+            $old_adult2 .= ' — ' . $family->adult2_email;
+        }
+        $new_has_adult2 = (!empty($proposal['adult2_first_name']) || !empty($proposal['adult2_last_name']));
+        $new_adult2 = $new_has_adult2 ? trim(($proposal['adult2_first_name'] ?? '') . ' ' . ($proposal['adult2_last_name'] ?? '')) : '';
+        if ($new_adult2 !== '' && !empty($proposal['adult2_email'])) {
+            $new_adult2 .= ' — ' . $proposal['adult2_email'];
+        }
+        
+        // Enfants
+        $children_old = [];
+        foreach ((array) $family->children as $child) {
+            $children_old[] = $child->first_name . ' ' . $child->last_name . ($child->class_name ? ' — ' . $child->class_name : '');
+        }
+        $children_new = [];
+        foreach ((array) ($proposal['children'] ?? []) as $child) {
+            $children_new[] = trim(($child['first_name'] ?? '') . ' ' . ($child['last_name'] ?? ''))
+                . (!empty($child['class_name']) ? ' — ' . $child['class_name'] : '');
+        }
+        
+        // Invités
+        $guests_old = [];
+        foreach ((array) $family->guests as $guest) {
+            $guests_old[] = $guest->first_name . ' ' . $guest->last_name;
+        }
+        $guests_new = [];
+        foreach ((array) ($proposal['guests'] ?? []) as $guest) {
+            $guests_new[] = trim(($guest['first_name'] ?? '') . ' ' . ($guest['last_name'] ?? ''));
+        }
+        
+        return [
+            'adult2' => ['old' => $old_adult2, 'new' => $new_adult2],
+            'children' => ['old' => $children_old, 'new' => $children_new],
+            'guests' => ['old' => $guests_old, 'new' => $guests_new]
+        ];
+    }
+    
+    /**
+     * Appliquer la proposition de modification d'un dossier famille approuvé :
+     * mettre à jour families/family_children/family_guests + adult2_*, recalculer
+     * le guest_quota du participant lié, puis vider pending_changes.
+     */
+    public function apply_family_changes($family_id) {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('forbidden', 'Permissions insuffisantes');
+        }
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $family = $database->get_row(
+            "SELECT * FROM {$database->get_table_name('families')} WHERE id = %d",
+            [$family_id]
+        );
+        if (!$family) {
+            return new WP_Error('not_found', 'Dossier famille introuvable');
+        }
+        $proposal = $this->get_family_pending_proposal($family);
+        if (!$proposal) {
+            return new WP_Error('no_pending_changes', 'Aucune modification en attente pour ce dossier');
+        }
+        
+        // Adulte 2 (noms + email)
+        $adult2_first_name = sanitize_text_field($proposal['adult2_first_name'] ?? (string) $family->adult2_first_name);
+        $adult2_last_name = sanitize_text_field($proposal['adult2_last_name'] ?? (string) $family->adult2_last_name);
+        $adult2_email = sanitize_email($proposal['adult2_email'] ?? '');
+        if ($adult2_email !== '' && !is_email($adult2_email)) {
+            return new WP_Error('invalid_email', 'L\'adresse email de l\'adulte 2 proposée n\'est pas valide');
+        }
+        
+        // Enfants proposés (remplacement complet)
+        $children = [];
+        foreach ((array) ($proposal['children'] ?? []) as $child) {
+            $first = sanitize_text_field($child['first_name'] ?? '');
+            $last = sanitize_text_field($child['last_name'] ?? '');
+            if ($first === '' || $last === '') {
+                continue;
+            }
+            $children[] = [
+                'first_name' => $first,
+                'last_name' => $last,
+                'class_name' => mb_substr(sanitize_text_field($child['class_name'] ?? ''), 0, 50)
+            ];
+        }
+        if (count($children) < 1) {
+            return new WP_Error('no_children', 'La proposition doit comporter au moins un enfant');
+        }
+        
+        // Invités proposés (remplacement complet)
+        $guests = [];
+        foreach ((array) ($proposal['guests'] ?? []) as $guest) {
+            $first = sanitize_text_field($guest['first_name'] ?? '');
+            $last = sanitize_text_field($guest['last_name'] ?? '');
+            if ($first === '' || $last === '') {
+                continue;
+            }
+            if (count($guests) >= 10) {
+                break;
+            }
+            $guests[] = ['first_name' => $first, 'last_name' => $last];
+        }
+        
+        // Mise à jour du dossier
+        $database->update('families', [
+            'adult2_first_name' => $adult2_first_name,
+            'adult2_last_name' => $adult2_last_name,
+            'adult2_email' => $adult2_email !== '' ? $adult2_email : null,
+            'updated_at' => current_time('mysql')
+        ], ['id' => $family->id]);
+        
+        // Remplacer les enfants (suppression + réinsertion)
+        $database->delete('family_children', ['family_id' => $family->id]);
+        foreach ($children as $child) {
+            $database->insert('family_children', [
+                'family_id' => $family->id,
+                'first_name' => $child['first_name'],
+                'last_name' => $child['last_name'],
+                'class_name' => $child['class_name'],
+                'created_at' => current_time('mysql')
+            ]);
+        }
+        
+        // Remplacer les invités nommés (suppression + réinsertion)
+        $database->delete('family_guests', ['family_id' => $family->id]);
+        foreach ($guests as $guest) {
+            $database->insert('family_guests', [
+                'family_id' => $family->id,
+                'first_name' => $guest['first_name'],
+                'last_name' => $guest['last_name'],
+                'created_at' => current_time('mysql')
+            ]);
+        }
+        
+        // Recalcul du guest_quota du participant lié (adultes + enfants + invités si autorisés)
+        $event = $database->get_row(
+            "SELECT family_guests_enabled FROM {$database->get_table_name('events')} WHERE id = %d",
+            [$family->event_id]
+        );
+        $guests_enabled = !empty($event->family_guests_enabled);
+        $has_adult2 = ($adult2_first_name !== '' || $adult2_last_name !== '');
+        $adults = $has_adult2 ? 2 : 1;
+        $total = $adults + count($children) + ($guests_enabled ? count($guests) : 0);
+        
+        $participant_updated = false;
+        if (!empty($family->participant_id)) {
+            $participant_updated = $database->update('participants', [
+                'guest_quota' => $total,
+                'updated_at' => current_time('mysql')
+            ], ['id' => intval($family->participant_id)]) !== false;
+        }
+        
+        // Vider la proposition + horodater la décision
+        $database->query(
+            "UPDATE {$database->get_table_name('families')}
+             SET pending_changes = NULL, pending_changes_at = NULL, decided_at = %s
+             WHERE id = %d",
+            [current_time('mysql'), $family->id]
+        );
+        
+        return ['total' => $total, 'participant_updated' => $participant_updated];
+    }
+    
+    /**
+     * Rejeter la proposition de modification d'un dossier famille :
+     * vider pending_changes/pending_changes_at, aucune autre donnée modifiée, aucun email.
+     */
+    public function reject_family_changes($family_id, $admin_note = '') {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('forbidden', 'Permissions insuffisantes');
+        }
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $family = $database->get_row(
+            "SELECT id FROM {$database->get_table_name('families')} WHERE id = %d",
+            [$family_id]
+        );
+        if (!$family) {
+            return new WP_Error('not_found', 'Dossier famille introuvable');
+        }
+        
+        $update = ['updated_at' => current_time('mysql')];
+        if ($admin_note !== '') {
+            $update['admin_note'] = mb_substr(sanitize_textarea_field($admin_note), 0, 500);
+        }
+        $database->update('families', $update, ['id' => $family->id]);
+        $database->query(
+            "UPDATE {$database->get_table_name('families')}
+             SET pending_changes = NULL, pending_changes_at = NULL
+             WHERE id = %d",
+            [$family->id]
+        );
+        
+        return true;
+    }
+    
+    /**
+     * Supprimer un dossier famille : families + family_children + family_guests
+     * + le participant famille lié (participant_id) s'il existe.
+     * Retourne ['participant_removed' => bool] ou WP_Error.
+     */
+    public function delete_family($family_id) {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('forbidden', 'Permissions insuffisantes');
+        }
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $family = $database->get_row(
+            "SELECT id, participant_id FROM {$database->get_table_name('families')} WHERE id = %d",
+            [$family_id]
+        );
+        if (!$family) {
+            return new WP_Error('not_found', 'Dossier famille introuvable');
+        }
+        
+        $database->delete('family_children', ['family_id' => $family->id]);
+        $database->delete('family_guests', ['family_id' => $family->id]);
+        
+        $participant_removed = false;
+        if (!empty($family->participant_id)) {
+            $result = $database->delete('participants', ['id' => intval($family->participant_id)]);
+            $participant_removed = ($result !== false && (int) $result > 0);
+        }
+        
+        $database->delete('families', ['id' => $family->id]);
+        
+        return ['participant_removed' => $participant_removed];
     }
 }
 
