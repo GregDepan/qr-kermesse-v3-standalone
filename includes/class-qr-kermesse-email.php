@@ -48,6 +48,9 @@ class QR_Kermesse_Email {
         'port' => 587,
         'encryption' => 'tls', // tls, ssl, none
         'auth' => true,
+        'enabled' => false,
+        'host' => '',
+        'port' => 587,
         'username' => '',
         'password' => '',
         'from_email' => '',

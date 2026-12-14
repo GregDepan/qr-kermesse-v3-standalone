@@ -114,8 +114,9 @@ class QR_Kermesse_Admin {
      * Gestion des actions d'administration
      */
     public function handle_admin_actions() {
-        // Vérifier qu'on est sur une page QR Kermesse
-        if (!isset($_GET['page']) || strpos($_GET['page'], 'qr-kermesse') !== 0) {
+        // Vérifier qu'on est sur une page QR Kermesse (page peut venir du POST pour les formulaires admin.php)
+        $page = $_REQUEST['page'] ?? '';
+        if (!$page || strpos($page, 'qr-kermesse') !== 0) {
             return;
         }
         
@@ -124,7 +125,7 @@ class QR_Kermesse_Admin {
             return;
         }
         
-        $action = $_GET['action'] ?? '';
+        $action = $_REQUEST['action'] ?? '';
         
         // Traiter la sauvegarde d'événement (POST)
         if ($_SERVER['REQUEST_METHOD'] === 'POST' && $_GET['page'] === 'qr-kermesse-events' && in_array($action, ['add', 'edit'])) {
@@ -136,6 +137,37 @@ class QR_Kermesse_Admin {
         // Traiter la suppression d'événement
         if ($action === 'delete' && $_GET['page'] === 'qr-kermesse-events') {
             $this->handle_event_delete();
+        }
+        
+        // Sauvegarde de la configuration SMTP / expéditeur des emails
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_REQUEST['page'] ?? '') === 'qr-kermesse-email-config' && $action === 'save_smtp') {
+            if (!wp_verify_nonce($_POST['nonce'] ?? '', 'qr_kermesse_admin')) {
+                wp_die('Nonce invalide.');
+            }
+            $email_handler = QR_Kermesse_Email::get_instance();
+            $current = $email_handler->get_smtp_config();
+            $current['enabled'] = isset($_POST['smtp_enabled']);
+            $current['host'] = sanitize_text_field($_POST['smtp_host'] ?? '');
+            $current['port'] = intval($_POST['smtp_port'] ?? 587);
+            $current['auth'] = isset($_POST['smtp_auth']);
+            $current['username'] = sanitize_text_field($_POST['smtp_username'] ?? '');
+            // Ne pas écraser le mot de passe si le champ est laissé vide
+            if (!empty($_POST['smtp_password'])) {
+                $current['password'] = sanitize_text_field($_POST['smtp_password']);
+            }
+            $current['from_email'] = sanitize_email($_POST['from_email'] ?? '');
+            $current['from_name'] = sanitize_text_field($_POST['from_name'] ?? '');
+            $current['timeout'] = intval($_POST['smtp_timeout'] ?? 30);
+            $current['retry_attempts'] = intval($_POST['retry_attempts'] ?? 3);
+            $email_handler->save_smtp_config($current);
+            // Ne pas stocker from_name='QR Kermesse' (valeur de défaut remplacée au chargement)
+            if ($current['from_name'] === 'QR Kermesse') {
+                $saved = get_option('qr_kermesse_smtp_config', []);
+                $saved['from_name'] = get_bloginfo('name');
+                update_option('qr_kermesse_smtp_config', $saved);
+            }
+            wp_safe_redirect(admin_url('admin.php?page=qr-kermesse-email-config&action=smtp_saved'));
+            exit;
         }
     }
 
@@ -235,6 +267,23 @@ class QR_Kermesse_Admin {
             'manage_options',
             'qr-kermesse-scanner-users',
             [$this, 'scanner_users_page']
+        );
+
+        // Configuration SMTP / expéditeur des emails (formulaire POST géré dans admin_init)
+        add_submenu_page(
+            'qr-kermesse-dashboard',
+            'Config emails',
+            'Config emails',
+            'manage_options',
+            'qr-kermesse-email-config',
+            function() {
+                $file = QR_KERMESSE_PATH . 'templates/email-config.php';
+                if (file_exists($file)) {
+                    include $file;
+                } else {
+                    echo '<div class="wrap"><h1>Erreur</h1><p>Template de configuration emails introuvable.</p></div>';
+                }
+            }
         );
         
         // Page cachée pour la configuration des emails par événement (accès direct par URL)
