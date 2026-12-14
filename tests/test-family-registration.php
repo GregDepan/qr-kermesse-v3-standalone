@@ -140,6 +140,7 @@ function simulate_family($code, $overrides = []) {
         'adult1_last_name' => 'Dupont',
         'adult2_first_name' => 'Paul',
         'adult2_last_name' => 'Dupont',
+        'adult2_email' => 'paul' . uniqid() . '@test-kermesse.fr',
         'adult1_guests' => '2',
         'adult2_guests' => '1',
         'email' => $email,
@@ -240,7 +241,7 @@ case 'happy': {
         && count($children) === 2
         && (int) $code_row->used_count === 1
         && $participant_count === 0
-        && $family->adult1_guests == 2 && $family->adult2_guests == 1
+        && (int) $family->adult1_guests === 0 && (int) $family->adult2_guests === 0 // colonnes legacy plus écrites
         && !empty($family->adult2_first_name)
         && $family->school === 'Groupe Scolaire Test'
         && empty($family->participant_id);
@@ -273,7 +274,7 @@ case 'approve': {
     $ok = $ok && $p && $p->name === 'FAMILLE Martin';
     $ok = $ok && $p && $p->first_name === 'Sophie';
     $ok = $ok && $p && $p->email === $r['email'];
-    $ok = $ok && $p && (int) $p->guest_quota === 7; // 2 adultes + 2 enfants + 2 + 1 invités
+    $ok = $ok && $p && (int) $p->guest_quota === 4; // 2 adultes + 2 enfants (invités nommés : aucun ici)
     $ok = $ok && $p && $p->status === 'registered';
     $ok = $ok && $p && $p->source === 'self_family';
     $ok = $ok && $p && $p->school === 'Approbation Test';
@@ -356,11 +357,12 @@ case 'too_many_children': {
 }
 
 case 'guests_bounds': {
+    // Nouveau modèle : les nombres d'invités par adulte ne sont plus lus — colonnes legacy à 0
     $c = create_code($database, $event_id, 'Bornes invités');
     $r = simulate_family($c['code'], ['adult1_guests' => '15', 'adult2_guests' => '-3']);
     $family = get_family_by_email($database, $event_id, $r['email']);
-    $ok = $family && (int) $family->adult1_guests === 10 && (int) $family->adult2_guests === 0;
-    result($scenario, $ok, sprintf('invités bornés 0-10 (15→%s, -3→%s)',
+    $ok = $family && (int) $family->adult1_guests === 0 && (int) $family->adult2_guests === 0;
+    result($scenario, $ok, sprintf('nombres d\'invités legacy ignorés (15→%s, -3→%s)',
         $family ? $family->adult1_guests : '?', $family ? $family->adult2_guests : '?'));
     break;
 }
@@ -381,10 +383,10 @@ case 'modify_family': {
     $res = $admin->approve_family($family->id);
     if (is_wp_error($res)) { result($scenario, false, 'approbation: ' . $res->get_error_message()); break; }
     $p = $database->get_row("SELECT * FROM {$database->get_table_name('participants')} WHERE id = %d", [$res['participant_id']]);
-    $ok0 = (int) $p->guest_quota === 7; // 2 adultes + 2 enfants + 1 + 2
+    $ok0 = (int) $p->guest_quota === 4; // 2 adultes + 2 enfants
 
-    // Modification : invités recalculés + enfant Max supprimé + enfant Nina ajouté
-    // (2 adultes + 2 enfants [Zoé, Nina] + 3 + 1 invités = 8 attendu)
+    // Modification : enfants recalculés + enfant Max supprimé + enfant Nina ajouté
+    // (2 adultes + 2 enfants [Zoé, Nina] = 4 attendu, sans invités nommés)
     $GLOBALS['qrk_modify_ctx'] = [
         'family_id' => $family->id,
         'participant_id' => $res['participant_id'],
@@ -400,12 +402,12 @@ case 'modify_family': {
         $p2 = $database->get_row("SELECT * FROM {$database->get_table_name('participants')} WHERE id = %d", [$ctx['participant_id']]);
         $names = array_map(function ($ch) { return $ch->first_name; }, $children);
         $ok = $family2
-            && (int) $family2->adult1_guests === 3 && (int) $family2->adult2_guests === 1
+            && (int) $family2->adult1_guests === 0 && (int) $family2->adult2_guests === 0
             && count($children) === 2
             && in_array('Zoé', $names) && in_array('Nina', $names) && !in_array('Max', $names)
-            && (int) $p2->guest_quota === 8
+            && (int) $p2->guest_quota === 4
             && $p2->qr_code === $ctx['qr_before'];
-        echo ($ok ? 'PASS' : 'FAIL') . " [modify_family] quota {$ctx['quota_before']}→{$p2->guest_quota} (attendu 8), enfants=" .
+        echo ($ok ? 'PASS' : 'FAIL') . " [modify_family] quota {$ctx['quota_before']}→{$p2->guest_quota} (attendu 4), enfants=" .
             count($children) . " (" . implode(',', $names) . "), QR inchangé=" .
             ($p2->qr_code === $ctx['qr_before'] ? 'oui' : 'non') . "\n";
         if (!$ok) { $failures++; }
@@ -416,18 +418,16 @@ case 'modify_family': {
     $_POST = [
         'family_modify_submit' => '1',
         'nonce' => $nonce,
-        'adult1_guests' => '3',
-        'adult2_guests' => '1',
         'child_first_name' => ['Zoé', 'Nina'],
         'child_last_name' => ['Petit', 'Petit'],
         'child_class_name' => ['GS', 'PS']
     ];
     $participant_full = $database->get_row(
-        "SELECT p.*, e.name as event_name, e.allow_guests, e.require_approval
+        "SELECT p.*, e.name as event_name, e.allow_guests, e.require_approval, e.family_guests_enabled
          FROM {$database->get_table_name('participants')} p
          JOIN {$database->get_table_name('events')} e ON p.event_id = e.id WHERE p.id = %d", [$res['participant_id']]);
     ob_start();
-    if (!$ok0) { echo "FAIL [modify_family] quota initial attendu 7, obtenu {$p->guest_quota}\n"; }
+    if (!$ok0) { echo "FAIL [modify_family] quota initial attendu 4, obtenu {$p->guest_quota}\n"; }
     call_private(QR_Kermesse_Public::get_instance(), 'process_family_modification', $participant_full, $p->modification_token);
     // exit à l'intérieur → le shutdown ci-dessus exécute les vérifications
     break;

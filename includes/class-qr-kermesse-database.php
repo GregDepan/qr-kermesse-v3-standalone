@@ -36,7 +36,8 @@ class QR_Kermesse_Database {
             'event_settings' => $wpdb->prefix . 'qr_kermesse_event_settings',
             'registration_codes' => $wpdb->prefix . 'qr_kermesse_registration_codes',
             'families' => $wpdb->prefix . 'qr_kermesse_families',
-            'family_children' => $wpdb->prefix . 'qr_kermesse_family_children'
+            'family_children' => $wpdb->prefix . 'qr_kermesse_family_children',
+            'family_guests' => $wpdb->prefix . 'qr_kermesse_family_guests'
         ];
         
         // NE PAS appeler update_database_structure dans le constructeur
@@ -654,6 +655,7 @@ class QR_Kermesse_Database {
                     adult1_last_name varchar(255) NOT NULL,
                     adult2_first_name varchar(255) NULL,
                     adult2_last_name varchar(255) NULL,
+                    adult2_email varchar(255) NULL,
                     adult1_guests int(11) DEFAULT 0,
                     adult2_guests int(11) DEFAULT 0,
                     school varchar(255) NULL,
@@ -703,6 +705,40 @@ class QR_Kermesse_Database {
             }
 
             update_option('qr_kermesse_db_version', '3.4.1');
+        }
+
+        // Migration 3.4.2 : invités nommés du dossier famille + email adulte 2
+        if (version_compare($current_version, '3.4.2', '<')) {
+            require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+            $charset_collate = $this->wpdb->get_charset_collate();
+
+            // Option événement : autoriser les invités supplémentaires nommés
+            $events_columns_342 = $this->wpdb->get_col("DESCRIBE {$this->tables['events']}");
+            if (!in_array('family_guests_enabled', $events_columns_342)) {
+                $this->wpdb->query("ALTER TABLE {$this->tables['events']} ADD COLUMN family_guests_enabled tinyint(1) DEFAULT 0 AFTER inscription_mode");
+            }
+
+            // Email de l'adulte 2 sur le dossier famille
+            $families_columns_342 = $this->wpdb->get_col("DESCRIBE {$this->tables['families']}");
+            if (!in_array('adult2_email', $families_columns_342)) {
+                $this->wpdb->query("ALTER TABLE {$this->tables['families']} ADD COLUMN adult2_email varchar(255) NULL AFTER adult2_last_name");
+            }
+
+            // Table des invités nommés du dossier famille (même pattern que family_children)
+            if ($this->wpdb->get_var("SHOW TABLES LIKE '{$this->tables['family_guests']}'") !== $this->tables['family_guests']) {
+                $sql_guests = "CREATE TABLE {$this->tables['family_guests']} (
+                    id int(11) NOT NULL AUTO_INCREMENT,
+                    family_id int(11) NOT NULL,
+                    first_name varchar(255) NOT NULL,
+                    last_name varchar(255) NOT NULL,
+                    created_at timestamp DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (id),
+                    KEY family_id (family_id)
+                ) $charset_collate;";
+                dbDelta($sql_guests);
+            }
+
+            update_option('qr_kermesse_db_version', '3.4.2');
         }
     }
 

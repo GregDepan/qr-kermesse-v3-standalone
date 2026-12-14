@@ -747,6 +747,7 @@ class QR_Kermesse_Admin {
             'auto_inscription' => isset($_POST['auto_inscription']) ? 1 : 0,
             'inscription_deadline' => !empty($_POST['inscription_deadline']) ? sanitize_text_field($_POST['inscription_deadline']) : null,
             'inscription_mode' => in_array($_POST['inscription_mode'] ?? 'family', ['family', 'simple'], true) ? ($_POST['inscription_mode'] === 'simple' ? 'simple' : 'family') : 'family',
+            'family_guests_enabled' => isset($_POST['family_guests_enabled']) ? 1 : 0,
         ];
         
         // Validation des dates
@@ -2504,7 +2505,13 @@ class QR_Kermesse_Admin {
              ORDER BY id DESC
              LIMIT 200"
         );
-        
+
+        // Auto-sélection : un seul événement disponible → pas de sélecteur
+        $single_event = (count($events) === 1) ? $events[0] : null;
+        if ($single_event) {
+            $selected_event = intval($single_event->id);
+        }
+
         $codes = [];
         if ($selected_event) {
             $codes = $database->get_results(
@@ -2519,7 +2526,7 @@ class QR_Kermesse_Admin {
         $codes_url = admin_url('admin.php?page=qr-kermesse-codes');
         ?>
         <div class="wrap">
-            <h1>Codes d'inscription</h1>
+            <h1>Codes d'inscription<?php echo $selected_event && $single_event ? ' — ' . esc_html($single_event->name) : ''; ?></h1>
             <p>Les codes d'inscription permettent aux parents de s'inscrire eux-mêmes via l'adresse
                <code><?php echo esc_url(home_url('/?inscription_kermesse=CODE')); ?></code>.</p>
             
@@ -2530,6 +2537,7 @@ class QR_Kermesse_Admin {
                 <div class="notice notice-error is-dismissible"><p><?php echo esc_html($err); ?></p></div>
             <?php endforeach; ?>
             
+            <?php if (!$single_event): ?>
             <form method="get">
                 <input type="hidden" name="page" value="qr-kermesse-codes">
                 <label for="event-select"><strong>Événement :</strong></label>
@@ -2542,6 +2550,7 @@ class QR_Kermesse_Admin {
                     <?php endforeach; ?>
                 </select>
             </form>
+            <?php endif; ?>
             
             <?php if ($selected_event): ?>
             <h2>Générer des codes</h2>
@@ -2723,32 +2732,38 @@ class QR_Kermesse_Admin {
         $events = $database->get_results(
             "SELECT id, name, date_start FROM {$database->get_table_name('events')} ORDER BY id DESC LIMIT 200"
         );
-        
+
+        // Auto-sélection : un seul événement disponible → pas de sélecteur
+        $single_event = (count($events) === 1) ? $events[0] : null;
+        if ($single_event) {
+            $selected_event = intval($single_event->id);
+        }
+
         $families = [];
         if ($selected_event) {
             $families = $database->get_results(
                 "SELECT * FROM {$database->get_table_name('families')} WHERE event_id = %d ORDER BY status ASC, id DESC LIMIT 500",
                 [$selected_event]
             );
-            // Charger les enfants et calculer le total de personnes de chaque dossier
+            // Charger les enfants, les invités nommés et calculer le total de personnes de chaque dossier
             foreach ($families as $family) {
                 $family->children = $database->get_results(
                     "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC",
                     [$family->id]
                 );
+                $family->guests = $database->get_results(
+                    "SELECT * FROM {$database->get_table_name('family_guests')} WHERE family_id = %d ORDER BY id ASC",
+                    [$family->id]
+                );
                 $adults = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name)) ? 2 : 1;
-                $guests = (int) $family->adult1_guests;
-                if ($adults === 2) {
-                    $guests += (int) $family->adult2_guests;
-                }
-                $family->total = $adults + count($family->children) + $guests;
+                $family->total = $adults + count($family->children) + count($family->guests);
             }
         }
         
         $families_url = admin_url('admin.php?page=qr-kermesse-families');
         ?>
         <div class="wrap">
-            <h1>Inscriptions à valider</h1>
+            <h1>Inscriptions à valider<?php echo $selected_event && $single_event ? ' — ' . esc_html($single_event->name) : ''; ?></h1>
             <p>Les dossiers famille déposés via le code d'invitation attendent votre validation.
                L'approbation crée <strong>un seul participant famille</strong> avec un QR code unique pour toute la famille.</p>
             
@@ -2762,6 +2777,7 @@ class QR_Kermesse_Admin {
                 <div class="notice notice-error is-dismissible"><p><?php echo esc_html($err); ?></p></div>
             <?php endforeach; ?>
             
+            <?php if (!$single_event): ?>
             <form method="get">
                 <input type="hidden" name="page" value="qr-kermesse-families">
                 <label for="families-event-select"><strong>Événement :</strong></label>
@@ -2774,14 +2790,16 @@ class QR_Kermesse_Admin {
                     <?php endforeach; ?>
                 </select>
             </form>
+            <?php endif; ?>
             
             <?php if ($selected_event && !empty($families)): ?>
             <table class="widefat striped">
                 <thead>
                     <tr>
-                        <th>Adulte 1 (+ invités)</th>
-                        <th>Adulte 2 (+ invités)</th>
+                        <th>Adulte 1</th>
+                        <th>Adulte 2</th>
                         <th>Enfants</th>
+                        <th>Invités</th>
                         <th>Email</th>
                         <th>École</th>
                         <th>Total personnes</th>
@@ -2793,10 +2811,12 @@ class QR_Kermesse_Admin {
                 <tbody>
                 <?php foreach ($families as $family): ?>
                     <tr>
-                        <td><?php echo esc_html($family->adult1_first_name . ' ' . $family->adult1_last_name); ?> (<?php echo esc_html($family->adult1_guests); ?> inv.)</td>
+                        <td><?php echo esc_html($family->adult1_first_name . ' ' . $family->adult1_last_name); ?></td>
                         <td><?php echo (!empty($family->adult2_first_name) || !empty($family->adult2_last_name))
-                            ? esc_html(trim($family->adult2_first_name . ' ' . $family->adult2_last_name) . ' (' . $family->adult2_guests . ' inv.)')
-                            : '—'; ?></td>
+                            ? esc_html(trim($family->adult2_first_name . ' ' . $family->adult2_last_name))
+                            : '—'; ?><?php if (!empty($family->adult2_first_name) || !empty($family->adult2_last_name)): ?>
+                            <?php if (!empty($family->adult2_email)): ?><br><span style="font-size:0.85em;color:#666;"><?php echo esc_html($family->adult2_email); ?></span><?php endif; ?>
+                        <?php endif; ?></td>
                         <td>
                             <?php if (empty($family->children)): ?>
                                 —
@@ -2804,6 +2824,17 @@ class QR_Kermesse_Admin {
                                 <ul style="margin:0;">
                                 <?php foreach ($family->children as $child): ?>
                                     <li><?php echo esc_html($child->first_name . ' ' . $child->last_name . ($child->class_name ? ' — ' . $child->class_name : '')); ?></li>
+                                <?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?php if (empty($family->guests)): ?>
+                                —
+                            <?php else: ?>
+                                <ul style="margin:0;">
+                                <?php foreach ($family->guests as $guest): ?>
+                                    <li><?php echo esc_html($guest->first_name . ' ' . $guest->last_name); ?></li>
                                 <?php endforeach; ?>
                                 </ul>
                             <?php endif; ?>
@@ -2888,15 +2919,17 @@ class QR_Kermesse_Admin {
             "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC",
             [$family->id]
         );
-        
-        // Total : adultes présents + enfants + invités cumulés des adultes présents
+
+        // Invités nommés déclarés dans le dossier (table family_guests)
+        $guests = $database->get_results(
+            "SELECT * FROM {$database->get_table_name('family_guests')} WHERE family_id = %d ORDER BY id ASC",
+            [$family->id]
+        );
+
+        // Total : adultes présents + enfants + invités nommés
         $has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
         $adults = $has_adult2 ? 2 : 1;
-        $guests = (int) $family->adult1_guests;
-        if ($has_adult2) {
-            $guests += (int) $family->adult2_guests;
-        }
-        $total = $adults + count($children) + $guests;
+        $total = $adults + count($children) + count($guests);
         
         // Création du participant famille (UN seul QR pour toute la famille)
         $security = QR_Kermesse_Security::get_instance();

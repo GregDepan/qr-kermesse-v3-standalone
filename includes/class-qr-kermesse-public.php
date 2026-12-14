@@ -1314,10 +1314,10 @@ class QR_Kermesse_Public {
                 [$family->id]
             );
         }
-        $guests = (int) $family->adult1_guests;
-        if ($adults === 2) {
-            $guests += (int) $family->adult2_guests;
-        }
+        $guests = (int) $this->database->get_var(
+            "SELECT COUNT(*) FROM {$this->database->get_table_name('family_guests')} WHERE family_id = %d",
+            [$family->id]
+        );
         return $adults + $children_count + $guests;
     }
     
@@ -1332,6 +1332,11 @@ class QR_Kermesse_Public {
             exit;
         }
         $children = $this->get_family_children($family->id);
+        $guests = $this->database->get_results(
+            "SELECT * FROM {$this->database->get_table_name('family_guests')} WHERE family_id = %d ORDER BY id ASC",
+            [$family->id]
+        );
+        $guests_enabled = !empty($participant->family_guests_enabled);
         $self_url = home_url('/qr-modify?token=' . urlencode($participant->modification_token));
         $has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
         ?>
@@ -1351,17 +1356,19 @@ class QR_Kermesse_Public {
                 .event-name { color: #0073aa; font-weight: 600; margin-bottom: 20px; }
                 .form-group { margin-bottom: 16px; }
                 label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.95em; }
-                input[type=text], input[type=number] { width: 100%; padding: 10px 12px; border: 1px solid #ccd0d4;
+                input[type=text], input[type=number], input[type=email] { width: 100%; padding: 10px 12px; border: 1px solid #ccd0d4;
                                                       border-radius: 5px; font-size: 15px; }
                 .qr-display { text-align: center; background: #f6f8fa; padding: 20px; margin: 20px 0; border-radius: 8px; }
                 .child-row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; margin-bottom: 10px; align-items: end; }
                 .child-row button { background: #d63638; color: #fff; border: none; padding: 9px 12px; border-radius: 5px; cursor: pointer; }
+                .guest-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 10px; align-items: end; }
+                .guest-row button { background: #d63638; color: #fff; border: none; padding: 9px 12px; border-radius: 5px; cursor: pointer; }
                 .btn { display: inline-block; background: #0073aa; color: #fff; border: none; padding: 12px 24px;
                        border-radius: 5px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; }
                 .btn-secondary { background: #f0f0f1; color: #2271b1; border: 1px solid #2271b1; padding: 8px 14px;
                                  border-radius: 5px; cursor: pointer; margin-bottom: 16px; }
                 .note { font-size: 0.9em; color: #555; }
-                @media (max-width: 520px) { .child-row { grid-template-columns: 1fr 1fr; } }
+                @media (max-width: 520px) { .child-row { grid-template-columns: 1fr 1fr; } .guest-row { grid-template-columns: 1fr 1fr; } }
             </style>
         </head>
         <body>
@@ -1398,17 +1405,27 @@ class QR_Kermesse_Public {
                     <?php wp_nonce_field('qr_modify_family', 'nonce'); ?>
                     <input type="hidden" name="family_modify_submit" value="1">
                     
-                    <div class="form-group">
-                        <label>Adulte 1 — <?php echo esc_html($family->adult1_first_name . ' ' . $family->adult1_last_name); ?> — invités (0 à 10)</label>
-                        <input type="number" name="adult1_guests" value="<?php echo esc_attr($family->adult1_guests); ?>" min="0" max="10">
+                    <?php if ($guests_enabled): ?>
+                    <h3 style="margin:20px 0 10px 0;">Invités supplémentaires</h3>
+                    <div id="guest-rows">
+                        <?php foreach ($guests as $guest): ?>
+                        <div class="guest-row">
+                            <div><input type="text" name="guest_first_name[]" value="<?php echo esc_attr($guest->first_name); ?>" maxlength="100" placeholder="Prénom de l'invité"></div>
+                            <div><input type="text" name="guest_last_name[]" value="<?php echo esc_attr($guest->last_name); ?>" maxlength="100" placeholder="Nom de l'invité"></div>
+                            <div><button type="button" onclick="removeGuestRow(this)">✖</button></div>
+                        </div>
+                        <?php endforeach; ?>
                     </div>
+                    <button type="button" class="btn-secondary" onclick="addGuestRow()">+ Ajouter un invité</button>
+                    <p class="note" style="margin:-8px 0 16px 0;">L'adulte 1 se porte garant de chaque invité.</p>
+                    <?php endif; ?>
                     <?php if ($has_adult2): ?>
                     <div class="form-group">
-                        <label>Adulte 2 — <?php echo esc_html($family->adult2_first_name . ' ' . $family->adult2_last_name); ?> — invités (0 à 10)</label>
-                        <input type="number" name="adult2_guests" value="<?php echo esc_attr($family->adult2_guests); ?>" min="0" max="10">
+                        <label>Adulte 2 — <?php echo esc_html($family->adult2_first_name . ' ' . $family->adult2_last_name); ?> — email</label>
+                        <input type="email" name="adult2_email" value="<?php echo esc_attr($family->adult2_email ?? ''); ?>">
                     </div>
                     <?php endif; ?>
-                    
+
                     <h3 style="margin:20px 0 10px 0;">Enfants</h3>
                     <div id="children-rows">
                         <?php foreach ($children as $child): ?>
@@ -1443,6 +1460,19 @@ class QR_Kermesse_Public {
             function removeChildRow(btn) {
                 btn.closest('.child-row').remove();
             }
+            function addGuestRow() {
+                var rows = document.querySelectorAll('#guest-rows .guest-row');
+                if (rows.length >= 10) { alert('Maximum 10 invités.'); return; }
+                var div = document.createElement('div');
+                div.className = 'guest-row';
+                div.innerHTML = '<div><input type="text" name="guest_first_name[]" maxlength="100" placeholder="Prénom de l\'invité"></div>' +
+                    '<div><input type="text" name="guest_last_name[]" maxlength="100" placeholder="Nom de l\'invité"></div>' +
+                    '<div><button type="button" onclick="removeGuestRow(this)">✖</button></div>';
+                document.getElementById('guest-rows').appendChild(div);
+            }
+            function removeGuestRow(btn) {
+                btn.closest('.guest-row').remove();
+            }
             </script>
         </body>
         </html>
@@ -1462,9 +1492,42 @@ class QR_Kermesse_Public {
             wp_die('Dossier famille introuvable.');
         }
         
-        $adult1_guests = max(0, min(10, intval($_POST['adult1_guests'] ?? 0)));
-        $adult2_guests = max(0, min(10, intval($_POST['adult2_guests'] ?? 0)));
-        
+        $guests_enabled = !empty($participant->family_guests_enabled);
+
+        // Invités nommés : uniquement si l'événement autorise l'option
+        $guest_first = array_map('sanitize_text_field', (array) ($_POST['guest_first_name'] ?? []));
+        $guest_last = array_map('sanitize_text_field', (array) ($_POST['guest_last_name'] ?? []));
+        $guests = [];
+        $gcount = min(count($guest_first), count($guest_last));
+        for ($i = 0; $i < $gcount; $i++) {
+            if ($guest_first[$i] === '' && $guest_last[$i] === '') {
+                continue; // ligne vide ignorée
+            }
+            if ($guest_first[$i] === '' || $guest_last[$i] === '') {
+                wp_die('Chaque invité doit avoir un prénom et un nom.');
+            }
+            if (count($guests) >= 10) {
+                wp_die('Maximum 10 invités par dossier famille.');
+            }
+            $guests[] = [
+                'first_name' => $guest_first[$i],
+                'last_name' => $guest_last[$i]
+            ];
+        }
+        if (!$guests_enabled && count($guests) > 0) {
+            wp_die('Les invités supplémentaires ne sont pas autorisés pour cet événement.');
+        }
+
+        // Email adulte 2 : validé is_email s'il est présent
+        $adult2_email_raw = trim((string) ($_POST['adult2_email'] ?? ''));
+        $adult2_email = sanitize_email($adult2_email_raw);
+        if ($adult2_email === '' && $adult2_email_raw !== '') {
+            wp_die('L\'adresse email de l\'adulte 2 n\'est pas valide.');
+        }
+        if ($adult2_email !== '' && !is_email($adult2_email)) {
+            wp_die('L\'adresse email de l\'adulte 2 n\'est pas valide.');
+        }
+
         // Enfants : au moins 1, maximum 10, noms obligatoires
         $first_names = array_map('sanitize_text_field', (array) ($_POST['child_first_name'] ?? []));
         $last_names = array_map('sanitize_text_field', (array) ($_POST['child_last_name'] ?? []));
@@ -1493,17 +1556,16 @@ class QR_Kermesse_Public {
         
         // Le nombre d'invités de l'adulte 2 n'est pris en compte que si l'adulte 2 est présent
         $has_adult2 = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name));
-        if (!$has_adult2) {
-            $adult2_guests = 0;
-        }
-        
+
         // Mise à jour du dossier
-        $this->database->update('families', [
-            'adult1_guests' => $adult1_guests,
-            'adult2_guests' => $adult2_guests,
+        $family_data = [
             'updated_at' => current_time('mysql')
-        ], ['id' => $family->id]);
-        
+        ];
+        if ($has_adult2) {
+            $family_data['adult2_email'] = $adult2_email !== '' ? $adult2_email : null;
+        }
+        $this->database->update('families', $family_data, ['id' => $family->id]);
+
         // Remplacer les enfants (suppression + réinsertion)
         $this->database->delete('family_children', ['family_id' => $family->id]);
         foreach ($children as $child) {
@@ -1515,10 +1577,21 @@ class QR_Kermesse_Public {
                 'created_at' => current_time('mysql')
             ]);
         }
-        
-        // Recalcul du quota total du participant famille
+
+        // Remplacer les invités nommés (suppression + réinsertion)
+        $this->database->delete('family_guests', ['family_id' => $family->id]);
+        foreach ($guests as $guest) {
+            $this->database->insert('family_guests', [
+                'family_id' => $family->id,
+                'first_name' => $guest['first_name'],
+                'last_name' => $guest['last_name'],
+                'created_at' => current_time('mysql')
+            ]);
+        }
+
+        // Recalcul du quota total du participant famille (adultes + enfants + invités nommés)
         $adults = $has_adult2 ? 2 : 1;
-        $total = $adults + count($children) + $adult1_guests + ($has_adult2 ? $adult2_guests : 0);
+        $total = $adults + count($children) + count($guests);
         $this->database->update('participants', [
             'guest_quota' => $total,
             'updated_at' => current_time('mysql')
@@ -1542,7 +1615,7 @@ class QR_Kermesse_Public {
         
         $participant = $this->database->get_row(
             "SELECT p.id, p.event_id, p.name, p.first_name, p.email, p.phone, p.status, p.guest_quota, p.qr_code, p.modification_token, p.token_expires_at, p.created_at, p.updated_at, p.source,
-             e.name as event_name, e.allow_guests, e.require_approval
+             e.name as event_name, e.allow_guests, e.require_approval, e.family_guests_enabled
              FROM {$this->database->get_table_name('participants')} p
              JOIN {$this->database->get_table_name('events')} e ON p.event_id = e.id
              WHERE p.modification_token = %s 
@@ -2824,7 +2897,9 @@ class QR_Kermesse_Public {
                 .code-display { font-size: 0.9em; color: #777; margin-bottom: 20px; }
                 .note-validation { background: #fff3cd; border-left: 4px solid #dba617; padding: 10px 14px;
                                    font-size: 0.88em; color: #664d03; border-radius: 0 5px 5px 0; margin-bottom: 18px; }
-                @media (max-width: 480px) { .container { padding: 20px; } .child-row { grid-template-columns: 1fr 1fr; } }
+                .guest-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 10px; align-items: end; }
+                .guest-row button { background: #d63638; color: #fff; border: none; padding: 9px 12px; border-radius: 5px; cursor: pointer; }
+                @media (max-width: 480px) { .container { padding: 20px; } .child-row { grid-template-columns: 1fr 1fr; } .guest-row { grid-template-columns: 1fr 1fr; } }
             </style>
         </head>
         <body>
@@ -2856,11 +2931,13 @@ class QR_Kermesse_Public {
                         <label for="email-confirm">Confirmez votre adresse email</label>
                         <input type="email" id="email-confirm" name="email_confirm" required>
                     </div>
-                    <div class="form-group">
-                        <label for="adult1-guests">Invités de l'adulte 1 (0 à 10)</label>
-                        <input type="number" id="adult1-guests" name="adult1_guests" value="0" min="0" max="10">
-                    </div>
-                    
+                    <?php if (!empty($event->family_guests_enabled)): ?>
+                    <h3>Invités supplémentaires (facultatif)</h3>
+                    <div id="guest-rows"></div>
+                    <button type="button" class="btn-secondary" onclick="addGuestRow()">+ Ajouter un invité</button>
+                    <p class="note" style="font-size:0.88em;color:#555;margin:-8px 0 16px 0;">L'adulte 1 se porte garant de chaque invité.</p>
+                    <?php endif; ?>
+
                     <h3>Adulte 2 (optionnel)</h3>
                     <div class="two-cols">
                         <div class="form-group">
@@ -2873,8 +2950,8 @@ class QR_Kermesse_Public {
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="adult2-guests">Invités de l'adulte 2 (0 à 10)</label>
-                        <input type="number" id="adult2-guests" name="adult2_guests" value="0" min="0" max="10">
+                        <label for="adult2-email">Email de l'adulte 2 <span id="adult2-email-required" style="display:none;">(obligatoire si adulte 2 renseigné)</span></label>
+                        <input type="email" id="adult2-email" name="adult2_email">
                     </div>
                     
                     <h3>Enfants</h3>
@@ -2891,8 +2968,8 @@ class QR_Kermesse_Public {
                     <div class="rgpd-box">
                         <label style="font-weight:400;">
                             <input type="checkbox" name="rgpd_consent" value="1" required>
-                            J'accepte que les informations saisies (noms des adultes et des enfants, classes,
-                            adresse email, nombre d'invités) soient utilisées uniquement pour la gestion de
+                            J'accepte que les informations saisies (noms des adultes, des enfants et des invités, classes,
+                            adresses email) soient utilisées uniquement pour la gestion de
                             l'accès à la kermesse.
                         </label>
                         <p style="margin-top:8px;">Vous pouvez demander la suppression de vos données à tout moment
@@ -2924,12 +3001,27 @@ class QR_Kermesse_Public {
                 if (rows.length <= 1) { alert('Au moins un enfant est requis.'); return; }
                 btn.closest('.child-row').remove();
             }
+            <?php if (!empty($event->family_guests_enabled)): ?>
+            function addGuestRow() {
+                var rows = document.querySelectorAll('#guest-rows .guest-row');
+                if (rows.length >= 10) { alert('Maximum 10 invités.'); return; }
+                var div = document.createElement('div');
+                div.className = 'guest-row';
+                div.innerHTML = '<div><input type="text" name="guest_first_name[]" maxlength="100" placeholder="Prénom de l\'invité"></div>' +
+                    '<div><input type="text" name="guest_last_name[]" maxlength="100" placeholder="Nom de l\'invité"></div>' +
+                    '<div><button type="button" onclick="removeGuestRow(this)">✖</button></div>';
+                document.getElementById('guest-rows').appendChild(div);
+            }
+            function removeGuestRow(btn) {
+                btn.closest('.guest-row').remove();
+            }
+            <?php endif; ?>
             </script>
         </body>
         </html>
         <?php
     }
-    
+
     /**
      * Traiter la soumission du formulaire d'auto-inscription FAMILLE
      * Crée un dossier famille EN ATTENTE (aucun participant, aucun QR à ce stade)
@@ -2964,12 +3056,11 @@ class QR_Kermesse_Public {
         $adult1_last = sanitize_text_field($_POST['adult1_last_name'] ?? '');
         $adult2_first = sanitize_text_field($_POST['adult2_first_name'] ?? '');
         $adult2_last = sanitize_text_field($_POST['adult2_last_name'] ?? '');
-        $adult1_guests = max(0, min(10, intval($_POST['adult1_guests'] ?? 0)));
-        $adult2_guests = max(0, min(10, intval($_POST['adult2_guests'] ?? 0)));
+        $adult2_email = sanitize_email($_POST['adult2_email'] ?? '');
         $email = sanitize_email($_POST['email'] ?? '');
         $email_confirm = sanitize_email($_POST['email_confirm'] ?? '');
         $consent = isset($_POST['rgpd_consent']);
-        
+
         if ($adult1_first === '' || $adult1_last === '') {
             wp_die('Le prénom et le nom de l\'adulte 1 sont obligatoires.');
         }
@@ -2977,8 +3068,21 @@ class QR_Kermesse_Public {
         if ($adult2_first !== '' xor $adult2_last !== '') {
             wp_die('Pour l\'adulte 2, veuillez renseigner le prénom et le nom (ou laisser les deux vides).');
         }
-        if ($adult2_first === '') {
-            $adult2_guests = 0;
+        // Email adulte 2 : obligatoire si l'adulte 2 est renseigné, validé s'il est présent
+        $adult2_email_raw = trim((string) ($_POST['adult2_email'] ?? ''));
+        $adult2_email = sanitize_email($adult2_email_raw);
+        if ($adult2_first !== '') {
+            if ($adult2_email === '') {
+                if ($adult2_email_raw !== '') {
+                    wp_die('L\'adresse email de l\'adulte 2 n\'est pas valide.');
+                }
+                wp_die('Veuillez saisir l\'adresse email de l\'adulte 2.');
+            }
+            if (!is_email($adult2_email)) {
+                wp_die('L\'adresse email de l\'adulte 2 n\'est pas valide.');
+            }
+        } else {
+            $adult2_email = '';
         }
         if (!$email || !is_email($email)) {
             wp_die('Veuillez saisir une adresse email valide.');
@@ -2988,6 +3092,31 @@ class QR_Kermesse_Public {
         }
         if (!$consent) {
             wp_die('Le consentement pour le traitement des données est obligatoire.');
+        }
+
+        // Invités nommés : uniquement si l'événement autorise l'option
+        $guests_enabled = !empty($event->family_guests_enabled);
+        $guest_first = array_map('sanitize_text_field', (array) ($_POST['guest_first_name'] ?? []));
+        $guest_last = array_map('sanitize_text_field', (array) ($_POST['guest_last_name'] ?? []));
+        $guests = [];
+        $gcount = min(count($guest_first), count($guest_last));
+        for ($i = 0; $i < $gcount; $i++) {
+            if ($guest_first[$i] === '' && $guest_last[$i] === '') {
+                continue; // ligne vide ignorée
+            }
+            if ($guest_first[$i] === '' || $guest_last[$i] === '') {
+                wp_die('Chaque invité doit avoir un prénom et un nom.');
+            }
+            if (count($guests) >= 10) {
+                wp_die('Maximum 10 invités par dossier famille.');
+            }
+            $guests[] = [
+                'first_name' => $guest_first[$i],
+                'last_name' => $guest_last[$i]
+            ];
+        }
+        if (!$guests_enabled && count($guests) > 0) {
+            wp_die('Les invités supplémentaires ne sont pas autorisés pour cet événement.');
         }
         
         // Enfants : au moins 1, maximum 10 (validé serveur), noms obligatoires
@@ -3045,8 +3174,7 @@ class QR_Kermesse_Public {
             'adult1_last_name' => $adult1_last,
             'adult2_first_name' => $adult2_first !== '' ? $adult2_first : null,
             'adult2_last_name' => $adult2_last !== '' ? $adult2_last : null,
-            'adult1_guests' => $adult1_guests,
-            'adult2_guests' => $adult2_guests,
+            'adult2_email' => $adult2_email !== '' ? $adult2_email : null,
             'school' => $code_row->label,
             'status' => 'pending',
             'created_at' => current_time('mysql'),
@@ -3056,7 +3184,7 @@ class QR_Kermesse_Public {
             error_log('QR Kermesse: Échec insertion dossier famille - ' . $this->database->get_last_error());
             wp_die('Une erreur est survenue lors de l\'enregistrement. Veuillez contacter l\'organisateur.');
         }
-        
+
         foreach ($children as $child) {
             $this->database->insert('family_children', [
                 'family_id' => $family_id,
@@ -3066,8 +3194,19 @@ class QR_Kermesse_Public {
                 'created_at' => current_time('mysql')
             ]);
         }
-        
-        $this->display_family_confirmation($event, $adult1_first, count($children), count($children) + ($adult2_first !== '' ? 2 : 1) + $adult1_guests + $adult2_guests);
+
+        // Invités nommés du dossier (l'adulte 1 se porte garant)
+        foreach ($guests as $guest) {
+            $this->database->insert('family_guests', [
+                'family_id' => $family_id,
+                'first_name' => $guest['first_name'],
+                'last_name' => $guest['last_name'],
+                'created_at' => current_time('mysql')
+            ]);
+        }
+
+        // Total = adultes (1 ou 2) + enfants + invités nommés
+        $this->display_family_confirmation($event, $adult1_first, count($children), count($children) + ($adult2_first !== '' ? 2 : 1) + count($guests));
     }
     
     /**

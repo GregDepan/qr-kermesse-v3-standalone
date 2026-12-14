@@ -283,9 +283,28 @@ $page_title = $is_edit ? 'Modifier l\'événement' : 'Créer un événement';
                 (function(){
                     var cb = document.getElementById('auto-inscription');
                     var grp = document.getElementById('inscription-mode-group');
+                    var grpGuests = document.getElementById('family-guests-group');
                     if (cb && grp) cb.addEventListener('change', function(){ grp.style.display = cb.checked ? '' : 'none'; });
+                    if (cb && grpGuests) cb.addEventListener('change', function(){ grpGuests.style.display = cb.checked ? '' : 'none'; });
                 })();
                 </script>
+
+                <div class="qr-kermesse-form-group qr-kermesse-col-full" id="family-guests-group" style="<?php echo ($event && !empty($event->auto_inscription)) ? '' : 'display:none;'; ?>">
+                    <div class="qr-kermesse-toggle-group">
+                        <label class="qr-kermesse-toggle">
+                            <input type="checkbox"
+                                   id="family-guests-enabled"
+                                   name="family_guests_enabled"
+                                   value="1"
+                                   <?php echo ($event && !empty($event->family_guests_enabled)) ? 'checked' : ''; ?>>
+                            <span class="qr-kermesse-toggle-slider"></span>
+                        </label>
+                        <div class="qr-kermesse-toggle-content">
+                            <span class="qr-kermesse-toggle-title">Autoriser les invités supplémentaires dans le dossier famille (grands-parents, proches…)</span>
+                            <span class="qr-kermesse-toggle-description">Si activé, les familles peuvent déclarer des invités nommés ; l'adulte 1 se porte garant.</span>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="qr-kermesse-form-group qr-kermesse-col-full">
                     <label for="inscription-deadline" class="qr-kermesse-label">
