@@ -3807,6 +3807,15 @@ class QR_Kermesse_Admin {
                         $email_error = $sent['error'] ?? 'erreur inconnue';
                     }
                 }
+                
+                // Email adulte 2 : même mail de bienvenue/QR si une adresse distincte est renseignée
+                $adult2_email = trim((string) ($family->adult2_email ?? ''));
+                if ($adult2_email !== '' && strcasecmp($adult2_email, (string) $family->email) !== 0) {
+                    $sent2 = $email_handler->send_email($adult2_email, $subject, $body, [], ['max_attempts' => 1]);
+                    if (empty($sent2['success'])) {
+                        error_log('QR Kermesse: Envoi email adulte 2 échoué (participant #' . $participant_id . ' → ' . $adult2_email . '): ' . ($sent2['error'] ?? 'erreur inconnue'));
+                    }
+                }
             }
         } catch (Exception $e) {
             $email_error = $e->getMessage();
