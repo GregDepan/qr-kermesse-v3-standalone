@@ -122,7 +122,6 @@ if ($database) {
                                 </td>
                             </tr>
                         </table>
-                        </div>
 
                         <!-- Expéditeur : indépendant du SMTP (appliqué aussi en mail par défaut de WordPress) -->
                         <h3>📨 Expéditeur des emails</h3>
@@ -156,7 +155,7 @@ if ($database) {
                                         <label for="smtp_host">Serveur SMTP <span class="required">*</span></label>
                                     </th>
                                     <td>
-                                        <input type="text" id="smtp_host" name="smtp_host" value="<?php echo esc_attr($smtp_config['host']); ?>" class="regular-text" required>
+                                        <input type="text" id="smtp_host" name="smtp_host" value="<?php echo esc_attr($smtp_config['host']); ?>" class="regular-text">
                                         <p class="description">Ex: smtp.gmail.com, smtp-mail.outlook.com, ssl0.ovh.net</p>
                                     </td>
                                 </tr>
