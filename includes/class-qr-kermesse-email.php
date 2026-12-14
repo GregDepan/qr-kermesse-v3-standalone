@@ -91,6 +91,10 @@ class QR_Kermesse_Email {
     private function load_smtp_config() {
         $config = get_option('qr_kermesse_smtp_config', []);
         $this->smtp_config = array_merge($this->smtp_config, $config);
+        // Nom expéditeur non personnalisé (défaut) → titre du site
+        if (empty($config['from_name']) || $this->smtp_config['from_name'] === 'QR Kermesse') {
+            $this->smtp_config['from_name'] = get_bloginfo('name');
+        }
     }
     
     /**
