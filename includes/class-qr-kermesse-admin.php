@@ -2571,6 +2571,29 @@ class QR_Kermesse_Admin {
             </form>
             
             <h2>Codes de l'événement</h2>
+            <?php
+            // Résumé : codes valides + capacité restante
+            $active_codes = array_filter($codes, function($c) { return (int)$c->active === 1; });
+            $remaining = 0;
+            foreach ($codes as $c) {
+                if ((int)$c->active === 1) $remaining += max(0, (int)$c->max_uses - (int)$c->used_count);
+            }
+            echo '<p><strong>' . count($active_codes) . ' code(s) valide(s)</strong> pour cet événement — ' .
+                 '<strong>' . $remaining . ' inscription(s)</strong> encore possibles avant épuisement.</p>';
+
+            // Texte prêt à copier dans l'email aux familles (par code actif)
+            if (!empty($active_codes)):
+                $email_text = '';
+                foreach ($active_codes as $c) {
+                    $link = home_url('/?inscription_kermesse=' . rawurlencode($c->code));
+                    $email_text .= "Inscription en ligne : " . $link . "\nCode d'invitation : " . $c->code . " (" . ($c->label ?: 'groupe scolaire') . ")\n\n";
+                }
+                ?>
+                <h2>📧 Texte à copier dans votre email aux familles</h2>
+                <textarea id="qrk-email-snippet" rows="6" style="width:100%;max-width:900px;font-family:monospace;" readonly
+                          onclick="this.select(); document.execCommand('copy');"><?php echo esc_textarea(trim($email_text)); ?></textarea>
+                <p class="description">Cliquez dans la boîte pour tout copier. Envoyez-le aux familles (mail, WhatsApp…).</p>
+            <?php endif; ?>
             <table class="widefat striped">
                 <thead>
                     <tr>
