@@ -2500,14 +2500,17 @@ class QR_Kermesse_Admin {
         // Sélecteur d'événement
         $selected_event = isset($_GET['event_id']) ? intval($_GET['event_id']) : 0;
         $events = $database->get_results(
-            "SELECT id, name, date_start, auto_inscription, inscription_deadline
+            "SELECT id, name, date_start, status, auto_inscription, inscription_deadline
              FROM {$database->get_table_name('events')}
              ORDER BY id DESC
              LIMIT 200"
         );
 
-        // Auto-sélection : un seul événement disponible → pas de sélecteur
-        $single_event = (count($events) === 1) ? $events[0] : null;
+        // Auto-sélection : un seul événement en cours (actif ou brouillon) → pas de sélecteur
+        $open_events = array_values(array_filter($events, function($e) {
+            return in_array($e->status ?? 'active', ['draft', 'active'], true);
+        }));
+        $single_event = (count($open_events) === 1) ? $open_events[0] : null;
         if ($single_event) {
             $selected_event = intval($single_event->id);
         }
@@ -2833,11 +2836,14 @@ class QR_Kermesse_Admin {
         // Sélecteur d'événement
         $selected_event = isset($_GET['event_id']) ? intval($_GET['event_id']) : 0;
         $events = $database->get_results(
-            "SELECT id, name, date_start FROM {$database->get_table_name('events')} ORDER BY id DESC LIMIT 200"
+            "SELECT id, name, date_start, status FROM {$database->get_table_name('events')} ORDER BY id DESC LIMIT 200"
         );
 
-        // Auto-sélection : un seul événement disponible → pas de sélecteur
-        $single_event = (count($events) === 1) ? $events[0] : null;
+        // Auto-sélection : un seul événement en cours (actif ou brouillon) → pas de sélecteur
+        $open_events = array_values(array_filter($events, function($e) {
+            return in_array($e->status ?? 'active', ['draft', 'active'], true);
+        }));
+        $single_event = (count($open_events) === 1) ? $open_events[0] : null;
         if ($single_event) {
             $selected_event = intval($single_event->id);
         }
@@ -3144,8 +3150,9 @@ class QR_Kermesse_Admin {
         $total = $adults + count($children) + count($guests);
         
         // Création du participant famille (UN seul QR pour toute la famille)
+        // Tolérant : retirer les colonnes qui n'existent pas dans la table (site pas encore migré)
         $security = QR_Kermesse_Security::get_instance();
-        $participant_id = $database->insert('participants', [
+        $p_data = [
             'event_id' => intval($family->event_id),
             'name' => 'FAMILLE ' . $family->adult1_last_name,
             'first_name' => $family->adult1_first_name,
@@ -3159,10 +3166,19 @@ class QR_Kermesse_Admin {
             'source' => 'self_family',
             'created_at' => current_time('mysql'),
             'updated_at' => current_time('mysql')
-        ]);
+        ];
+        $p_columns = $database->get_results("SHOW COLUMNS FROM {$database->get_table_name('participants')}");
+        $p_existing = array_map(function($c) { return $c->Field; }, (array)$p_columns);
+        foreach (array_keys($p_data) as $k) {
+            if (!in_array($k, $p_existing, true)) {
+                unset($p_data[$k]);
+            }
+        }
+        $participant_id = $database->insert('participants', $p_data);
         if (!$participant_id) {
-            error_log('QR Kermesse: Échec création participant famille - ' . $database->get_last_error());
-            return new WP_Error('db_error', 'Échec de la création du participant famille');
+            $db_err = method_exists($database, 'get_last_error') ? $database->get_last_error() : '';
+            error_log('QR Kermesse: Échec création participant famille - ' . $db_err);
+            return new WP_Error('db_error', 'Échec de la création du participant famille' . ($db_err ? ' : ' . $db_err : ''));
         }
         
         // Lier le participant au dossier et marquer approuvé
