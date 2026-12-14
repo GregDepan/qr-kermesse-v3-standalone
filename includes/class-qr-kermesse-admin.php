@@ -2970,6 +2970,30 @@ class QR_Kermesse_Admin {
                             $errors[] = 'Suppression impossible.';
                         }
                         break;
+
+                    case 'update':
+                        $code_id = intval($_POST['code_id'] ?? 0);
+                        $current = $database->get_row(
+                            "SELECT id, max_uses, used_count FROM {$database->get_table_name('registration_codes')} WHERE id = %d",
+                            [$code_id]
+                        );
+                        if (!$current) {
+                            $errors[] = 'Code introuvable.';
+                        } else {
+                            $new_max = intval($_POST['max_uses'] ?? 0);
+                            if ($new_max < max(1, intval($current->used_count))) {
+                                $errors[] = 'Le nombre d\'utilisations doit être au moins égal aux utilisations déjà consommées ('
+                                    . intval($current->used_count) . ').';
+                            } else {
+                                $new_max = min($new_max, 9999);
+                                $database->update('registration_codes',
+                                    ['max_uses' => $new_max, 'updated_at' => current_time('mysql')],
+                                    ['id' => $code_id]
+                                );
+                                $messages[] = 'Utilisations max du code mises à jour : ' . intval($current->used_count) . ' / ' . $new_max . '.';
+                            }
+                        }
+                        break;
                 }
             }
         }
@@ -3116,7 +3140,19 @@ class QR_Kermesse_Admin {
                             <?php endif; ?>
                         </td>
                         <td><?php echo esc_html($code->label ?: '—'); ?></td>
-                        <td><?php echo esc_html($code->used_count . ' / ' . $code->max_uses); ?></td>
+                        <td>
+                            <form method="post" style="display:inline-flex;align-items:center;gap:4px;" onsubmit="return true;">
+                                <?php wp_nonce_field('qr_kermesse_codes', 'qr_kermesse_codes_nonce'); ?>
+                                <input type="hidden" name="codes_action" value="update">
+                                <input type="hidden" name="code_id" value="<?php echo esc_attr($code->id); ?>">
+                                <input type="number" name="max_uses" value="<?php echo esc_attr($code->max_uses); ?>"
+                                       min="<?php echo esc_attr(max(1, intval($code->used_count))); ?>" max="9999"
+                                       style="width:70px;" class="small-text"
+                                       title="Utilisations max (déjà consommées : <?php echo esc_attr($code->used_count); ?>)">
+                                / <?php echo esc_html($code->used_count); ?>
+                                <button type="submit" class="button button-small" title="Enregistrer le nouveau nombre d'utilisations">💾</button>
+                            </form>
+                        </td>
                         <td>
                             <?php if ($code->active): ?>
                                 <span style="color:#00a32a;">✔ Actif</span>
