@@ -745,6 +745,7 @@ class QR_Kermesse_Email {
             'qr_image' => $qr_image_html ?? '', // ⚠️ CORRECTION - Variable pour image QR seule ⚠️
             'lien_modification' => $modification_button ?? '', // ⚠️ CORRECTION - Bouton stylé ⚠️
             'site_web' => site_url(),
+            'site_nom' => get_bloginfo('name'),
             'telephone_contact' => '01 23 45 67 89',
             'email_contact' => get_option('admin_email', 'contact@ecole.fr'),
         ];
@@ -783,7 +784,8 @@ class QR_Kermesse_Email {
             '{qr_code_content}',
             '{qr_image}', // ⚠️ CORRECTION - Variable pour image QR seule ⚠️
             '{modification_link}',
-            '{qr_code}'
+            '{qr_code}',
+            '{site_nom}'
         ], [
             $participant->event_name ?? '',
             $participant->name ?? '',
@@ -800,7 +802,8 @@ class QR_Kermesse_Email {
             $qr_content ?? '',
             $qr_image_html ?? '', // ⚠️ CORRECTION - Variable pour image QR seule ⚠️
             $modification_button ?? '', // ⚠️ CORRECTION - Bouton stylé ⚠️
-            $participant->qr_code ?? ''
+            $participant->qr_code ?? '',
+            get_bloginfo('name')
         ], $template);
 
         // Remplacement {{variable}} (français, double accolade)
@@ -992,7 +995,7 @@ class QR_Kermesse_Email {
                     <a href='{modification_link}' style='background: #3498db; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;'>Gérer ma participation</a>
                 </p>
                 
-                <p style='margin-top: 30px; font-style: italic;'>Cordialement,<br>L'équipe d'organisation</p>
+                <p style='margin-top: 30px; font-style: italic;'>Cordialement,<br>L'équipe {site_nom}</p>
             </div>
         </div>";
     }

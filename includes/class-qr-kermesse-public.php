@@ -2819,7 +2819,7 @@ class QR_Kermesse_Public {
         </head>
         <body>
             <div class="container">
-                <h1>Inscription à la kermesse</h1>
+                <h1>Inscription à l'événement</h1>
                 <p class="event-name"><?php echo esc_html($event->name); ?></p>
                 <p class="code-display">Code d'inscription : <strong><?php echo esc_html($code_row->code); ?></strong><?php if ($code_row->label): ?> — <?php echo esc_html($code_row->label); ?><?php endif; ?></p>
                 
@@ -2855,7 +2855,7 @@ class QR_Kermesse_Public {
                         <label style="font-weight:400;">
                             <input type="checkbox" name="rgpd_consent" value="1" required>
                             J'accepte que les informations saisies (nom et prénom de l'enfant, classe, adresse email,
-                            nombre d'invités) soient utilisées uniquement pour la gestion de l'accès à la kermesse.
+                            nombre d'invités) soient utilisées uniquement pour la gestion de l'accès à l'événement.
                         </label>
                         <p style="margin-top:8px;">Vous pouvez demander la suppression de vos données à tout moment
                         auprès de l'organisateur : <?php echo esc_html(get_bloginfo('admin_email')); ?>.</p>
@@ -2976,7 +2976,7 @@ class QR_Kermesse_Public {
         </head>
         <body>
             <div class="container">
-                <h1>Inscription à la kermesse</h1>
+                <h1>Inscription à l'événement</h1>
                 <p class="event-name"><?php echo esc_html($event->name); ?></p>
                 <p class="code-display">Code d'inscription : <strong><?php echo esc_html($code_row->code); ?></strong><?php if ($code_row->label): ?> — <?php echo esc_html($code_row->label); ?><?php endif; ?></p>
                 <div class="note-validation">Votre dossier sera validé par l'organisateur. Vous recevrez votre QR code famille par email après validation.</div>
@@ -3042,7 +3042,7 @@ class QR_Kermesse_Public {
                             <input type="checkbox" name="rgpd_consent" value="1" required>
                             J'accepte que les informations saisies (noms des adultes, des enfants et des invités, classes,
                             adresses email) soient utilisées uniquement pour la gestion de
-                            l'accès à la kermesse.
+                            l'accès à l'événement.
                         </label>
                         <p style="margin-top:8px;">Vous pouvez demander la suppression de vos données à tout moment
                         auprès de l'organisateur : <?php echo esc_html(get_bloginfo('admin_email')); ?>.</p>
