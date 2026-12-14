@@ -2670,3 +2670,119 @@ input[type="checkbox"]:hover {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
 }
+
+/* ===== Tableau de bord (qrk-dashboard-) ===== */
+.qrk-dashboard-title {
+    margin-bottom: 12px;
+}
+
+.qrk-dashboard-selector {
+    margin: 0 0 16px 0;
+}
+.qrk-dashboard-selector select {
+    min-width: 260px;
+}
+
+.qrk-dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px;
+    margin: 0 0 20px 0;
+}
+.qrk-dashboard-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    padding: 14px 16px;
+    text-decoration: none;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
+}
+.qrk-dashboard-card:hover {
+    border-color: #2271b1;
+    text-decoration: none;
+}
+.qrk-dashboard-card-number {
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #1d2327;
+}
+.qrk-dashboard-card-label {
+    font-size: 12.5px;
+    color: #50575e;
+}
+.qrk-dashboard-card-alert {
+    border-color: #d63638;
+    background: #fcf0f1;
+}
+.qrk-dashboard-card-alert .qrk-dashboard-card-number {
+    color: #d63638;
+}
+
+.qrk-dashboard-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+}
+.qrk-dashboard-section {
+    background: #fff;
+    border: 1px solid #dcdcde;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 16px;
+}
+.qrk-dashboard-section h2 {
+    margin-top: 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f0f0f1;
+}
+.qrk-dashboard-empty {
+    color: #50575e;
+    margin: 8px 0;
+}
+.qrk-dashboard-more {
+    margin: 10px 0 0 0;
+}
+.qrk-dashboard-table {
+    margin-top: 4px;
+}
+.qrk-dashboard-actions form {
+    margin: 0 0 4px 0;
+}
+
+.qrk-dashboard-progress {
+    display: inline-block;
+    vertical-align: middle;
+    width: 80px;
+    height: 8px;
+    background: #f0f0f1;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-left: 6px;
+}
+.qrk-dashboard-progress-bar {
+    display: block;
+    height: 100%;
+    background: #2271b1;
+    border-radius: 4px;
+}
+.qrk-dashboard-usage {
+    font-variant-numeric: tabular-nums;
+}
+
+.qrk-dashboard-alert p {
+    margin: 0;
+}
+
+@media screen and (max-width: 782px) {
+    .qrk-dashboard-columns {
+        grid-template-columns: 1fr;
+    }
+    .qrk-dashboard-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

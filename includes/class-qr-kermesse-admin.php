@@ -143,29 +143,39 @@ class QR_Kermesse_Admin {
      * Ajouter les menus d'administration
      */
     public function add_admin_menu() {
-        // Menu principal
+        // Menu principal — le tableau de bord devient la page d'accueil du menu
         add_menu_page(
             'QR Kermesse',
             'QR Kermesse',
             'manage_options',
-            'qr-kermesse',
-            [$this, 'dashboard_page'],
+            'qr-kermesse-dashboard',
+            [$this, 'admin_dashboard_page'],
             'dashicons-tickets-alt',
             30
         );
         
         // Sous-menus
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Tableau de bord',
             'Tableau de bord',
+            'manage_options',
+            'qr-kermesse-dashboard',
+            [$this, 'admin_dashboard_page']
+        );
+        
+        // Ancienne page d'accueil (slug historique) : conservée en accès direct URL
+        add_submenu_page(
+            null,
+            'Accueil QR Kermesse',
+            'Accueil QR Kermesse',
             'manage_options',
             'qr-kermesse',
             [$this, 'dashboard_page']
         );
         
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Événements',
             'Événements',
             'manage_options',
@@ -174,7 +184,7 @@ class QR_Kermesse_Admin {
         );
         
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Participants',
             'Participants',
             'manage_options',
@@ -183,7 +193,7 @@ class QR_Kermesse_Admin {
         );
 
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Codes d\'inscription',
             'Codes d\'inscription',
             'manage_options',
@@ -192,7 +202,7 @@ class QR_Kermesse_Admin {
         );
 
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Inscriptions à valider',
             'Inscriptions à valider',
             'manage_options',
@@ -201,7 +211,7 @@ class QR_Kermesse_Admin {
         );
         
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Demandes de quota',
             'Demandes de quota',
             'manage_options',
@@ -210,7 +220,7 @@ class QR_Kermesse_Admin {
         );
         
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Paramètres',
             'Paramètres',
             'manage_options',
@@ -219,7 +229,7 @@ class QR_Kermesse_Admin {
         );
         
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Utilisateurs Scanner',
             'Utilisateurs Scanner',
             'manage_options',
@@ -248,7 +258,7 @@ class QR_Kermesse_Admin {
         );
         
         add_submenu_page(
-            'qr-kermesse',
+            'qr-kermesse-dashboard',
             'Statistiques avancées',
             'Statistiques avancées',
             'manage_options',
@@ -439,8 +449,475 @@ class QR_Kermesse_Admin {
     }
 
     /**
-     * Obtenir un message d'accueil selon l'heure
+     * Tableau de bord (vue d'ensemble + actions rapides) — page d'accueil du menu.
+     * Les actions réutilisent approve_family/reject_family/apply_family_changes/reject_family_changes.
      */
+    public function admin_dashboard_page() {
+        if (!current_user_can('manage_options')) {
+            wp_die('Permissions insuffisantes');
+        }
+        
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $messages = [];
+        $warnings = [];
+        $errors = [];
+        
+        // Traitement des actions POST (réutilise les méthodes de la classe Admin)
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!current_user_can('manage_options')) {
+                $errors[] = 'Permissions insuffisantes.';
+            } elseif (!wp_verify_nonce($_POST['qr_kermesse_dashboard_nonce'] ?? '', 'qr_kermesse_dashboard')) {
+                $errors[] = 'Erreur de sécurité (nonce invalide).';
+            } else {
+                $action = sanitize_key($_POST['dashboard_action'] ?? '');
+                $family_id = intval($_POST['family_id'] ?? 0);
+                
+                if ($action === 'approve') {
+                    $result = $this->approve_family($family_id);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Dossier famille approuvé. Le participant famille a été créé et le QR code envoyé par email.';
+                        if (!empty($result['email_failed'])) {
+                            $warnings[] = 'L\'approbation est enregistrée, MAIS l\'envoi de l\'email avec le QR code a échoué '
+                                . 'pour ' . $result['email'] . '. Veuillez renvoyer l\'email depuis la liste des participants.';
+                        }
+                    }
+                } elseif ($action === 'reject') {
+                    $note = sanitize_textarea_field($_POST['admin_note'] ?? '');
+                    $result = $this->reject_family($family_id, $note);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Dossier famille rejeté. Aucun email automatique n\'a été envoyé.';
+                    }
+                } elseif ($action === 'apply_changes') {
+                    $result = $this->apply_family_changes($family_id);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Modifications appliquées : le dossier et le participant famille ont été mis à jour (nouveau total : ' . $result['total'] . ' personnes).';
+                    }
+                } elseif ($action === 'reject_changes') {
+                    $note = sanitize_textarea_field($_POST['admin_note'] ?? '');
+                    $result = $this->reject_family_changes($family_id, $note);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                    } else {
+                        $messages[] = 'Modifications proposées rejetées. Les données approuvées restent inchangées et aucun email n\'a été envoyé.';
+                    }
+                }
+            }
+        }
+        
+        if (!$this->database || !$this->database->tables_exist()) {
+            echo '<div class="wrap"><h1>Tableau de bord</h1><p>Les tables de données ne sont pas encore créées. Réactivez l\'extension pour les initialiser.</p></div>';
+            return;
+        }
+        
+        // Sélection d'événement (même logique que les autres pages)
+        $selected_event = isset($_GET['event_id']) ? intval($_GET['event_id']) : 0;
+        $events = $database->get_results(
+            "SELECT id, name, date_start, status, auto_inscription FROM {$database->get_table_name('events')} ORDER BY id DESC LIMIT 200"
+        );
+        
+        // Auto-sélection : un seul événement en cours (actif ou brouillon) → pas de sélecteur
+        $open_events = array_values(array_filter($events, function($e) {
+            return in_array($e->status ?? 'active', ['draft', 'active'], true);
+        }));
+        $single_event = (count($open_events) === 1) ? $open_events[0] : null;
+        if ($single_event) {
+            $selected_event = intval($single_event->id);
+        }
+        
+        // Tri pour le sélecteur : événements en cours d'abord (les plus récents en premier), puis terminés/annulés
+        $sorted_events = array_values(array_merge($open_events, array_values(array_filter($events, function($e) {
+            return !in_array($e->status ?? 'active', ['draft', 'active'], true);
+        }))));
+        
+        $event = null;
+        if ($selected_event) {
+            foreach ($sorted_events as $ev) {
+                if (intval($ev->id) === $selected_event) {
+                    $event = $ev;
+                    break;
+                }
+            }
+        }
+        
+        // Statistiques de l'événement sélectionné (une requête par métrique)
+        $stats = [
+            'pending_families' => 0,
+            'pending_changes' => 0,
+            'approved_families' => 0,
+            'participants' => 0,
+            'active_codes' => 0,
+            'remaining_uses' => 0,
+            'places_used' => 0,
+        ];
+        $pending_families = [];
+        $pending_changes_families = [];
+        $latest_participants = [];
+        $active_codes = [];
+        $expiring_codes = 0;
+        $exhausted_codes = 0;
+        
+        if ($event) {
+            $families_table = $database->get_table_name('families');
+            $participants_table = $database->get_table_name('participants');
+            $codes_table = $database->get_table_name('registration_codes');
+            $event_id = intval($event->id);
+            
+            $stats['pending_families'] = (int) $database->get_var(
+                "SELECT COUNT(*) FROM {$families_table} WHERE event_id = %d AND status = 'pending'",
+                [$event_id]
+            );
+            $stats['pending_changes'] = (int) $database->get_var(
+                "SELECT COUNT(*) FROM {$families_table} WHERE event_id = %d AND status = 'approved' AND pending_changes IS NOT NULL AND pending_changes != ''",
+                [$event_id]
+            );
+            $stats['approved_families'] = (int) $database->get_var(
+                "SELECT COUNT(*) FROM {$families_table} WHERE event_id = %d AND status = 'approved'",
+                [$event_id]
+            );
+            $stats['participants'] = (int) $database->get_var(
+                "SELECT COUNT(*) FROM {$participants_table} WHERE event_id = %d",
+                [$event_id]
+            );
+            $stats['active_codes'] = (int) $database->get_var(
+                "SELECT COUNT(*) FROM {$codes_table} WHERE event_id = %d AND active = 1",
+                [$event_id]
+            );
+            $stats['remaining_uses'] = (int) $database->get_var(
+                "SELECT COALESCE(SUM(GREATEST(COALESCE(max_uses, 0) - COALESCE(used_count, 0), 0)), 0) FROM {$codes_table} WHERE event_id = %d AND active = 1",
+                [$event_id]
+            );
+            $stats['places_used'] = (int) $database->get_var(
+                "SELECT COALESCE(SUM(COALESCE(guest_quota, 0)), 0) FROM {$participants_table} WHERE event_id = %d AND status != 'cancelled'",
+                [$event_id]
+            );
+            
+            // Dossiers en attente de validation (10 premiers)
+            $pending_families = $database->get_results(
+                "SELECT * FROM {$families_table} WHERE event_id = %d AND status = 'pending' ORDER BY id ASC LIMIT 10",
+                [$event_id]
+            );
+            foreach ($pending_families as $family) {
+                $adults = (!empty($family->adult2_first_name) || !empty($family->adult2_last_name)) ? 2 : 1;
+                $children = (int) $database->get_var(
+                    "SELECT COUNT(*) FROM {$database->get_table_name('family_children')} WHERE family_id = %d",
+                    [$family->id]
+                );
+                $guests = (int) $database->get_var(
+                    "SELECT COUNT(*) FROM {$database->get_table_name('family_guests')} WHERE family_id = %d",
+                    [$family->id]
+                );
+                $family->children_count = $children;
+                $family->total = $adults + $children + $guests;
+            }
+            $stats['pending_families_total'] = (int) $database->get_var(
+                "SELECT COUNT(*) FROM {$families_table} WHERE event_id = %d AND status = 'pending'",
+                [$event_id]
+            );
+            
+            // Modifications en attente (dossiers approuvés avec une proposition)
+            $pending_changes_families = $database->get_results(
+                "SELECT id, event_id, adult1_first_name, adult1_last_name, pending_changes_at FROM {$families_table} "
+                . "WHERE event_id = %d AND status = 'approved' AND pending_changes IS NOT NULL AND pending_changes != '' ORDER BY id ASC LIMIT 10",
+                [$event_id]
+            );
+            
+            // Dernières inscriptions (5)
+            $latest_participants = $database->get_results(
+                "SELECT id, name, email, guest_quota, status, source, created_at FROM {$participants_table} "
+                . "WHERE event_id = %d ORDER BY id DESC LIMIT 5",
+                [$event_id]
+            );
+            
+            // État des codes actifs
+            $active_codes = $database->get_results(
+                "SELECT id, code, label, max_uses, used_count, expires_at FROM {$codes_table} "
+                . "WHERE event_id = %d AND active = 1 ORDER BY id ASC LIMIT 50",
+                [$event_id]
+            );
+            foreach ($active_codes as $code) {
+                $code->remaining = max(intval($code->max_uses) - intval($code->used_count), 0);
+                if ($code->remaining <= 0) {
+                    $exhausted_codes++;
+                } elseif (!empty($code->expires_at) && strtotime($code->expires_at) !== false
+                    && strtotime($code->expires_at) < strtotime('+7 days', current_time('timestamp'))) {
+                    $expiring_codes++;
+                }
+            }
+        }
+        
+        $dashboard_url = admin_url('admin.php?page=qr-kermesse-dashboard');
+        $families_url = admin_url('admin.php?page=qr-kermesse-families');
+        $participants_url = admin_url('admin.php?page=qr-kermesse-participants');
+        $codes_url = admin_url('admin.php?page=qr-kermesse-codes');
+        $event_link = $event ? '&event_id=' . intval($event->id) : '';
+        ?>
+        <div class="wrap qr-kermesse-admin qrk-dashboard">
+            <h1 class="qrk-dashboard-title">Tableau de bord<?php echo $event ? ' — ' . esc_html($event->name) : ''; ?></h1>
+            
+            <?php foreach ($messages as $msg): ?>
+                <div class="notice notice-success is-dismissible"><p><?php echo esc_html($msg); ?></p></div>
+            <?php endforeach; ?>
+            <?php foreach ($warnings as $warn): ?>
+                <div class="notice notice-warning is-dismissible"><p><?php echo esc_html($warn); ?></p></div>
+            <?php endforeach; ?>
+            <?php foreach ($errors as $err): ?>
+                <div class="notice notice-error is-dismissible"><p><?php echo esc_html($err); ?></p></div>
+            <?php endforeach; ?>
+            
+            <?php if (!$single_event && !empty($sorted_events)): ?>
+            <form method="get" class="qrk-dashboard-selector">
+                <input type="hidden" name="page" value="qr-kermesse-dashboard">
+                <label for="qrk-dashboard-event-select"><strong>Événement :</strong></label>
+                <select id="qrk-dashboard-event-select" name="event_id" onchange="this.form.submit()">
+                    <option value="0">— Choisir un événement —</option>
+                    <?php foreach ($sorted_events as $ev): ?>
+                        <option value="<?php echo esc_attr($ev->id); ?>" <?php selected($selected_event, $ev->id); ?>>
+                            <?php echo esc_html('#' . $ev->id . ' — ' . $ev->name . ($ev->status === 'ended' ? ' (terminé)' : ($ev->status === 'cancelled' ? ' (annulé)' : ''))); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </form>
+            <?php endif; ?>
+            
+            <?php if (!$event): ?>
+                <p>Sélectionnez un événement pour afficher le tableau de bord.</p>
+            <?php else: ?>
+            
+            <?php if (intval($event->auto_inscription) === 0): ?>
+                <div class="notice notice-warning qrk-dashboard-alert"><p>
+                    L'auto-inscription est désactivée pour cet événement.
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=qr-kermesse-events&action=edit&event=' . intval($event->id))); ?>">Modifier dans les réglages de l'événement</a>
+                </p></div>
+            <?php endif; ?>
+            <?php if ($expiring_codes > 0 || $exhausted_codes > 0): ?>
+                <div class="notice notice-warning qrk-dashboard-alert"><p>
+                    <?php
+                    $parts = [];
+                    if ($expiring_codes > 0) {
+                        $parts[] = $expiring_codes . ' code(s) expirent dans moins de 7 jours';
+                    }
+                    if ($exhausted_codes > 0) {
+                        $parts[] = $exhausted_codes . ' code(s) sont épuisés';
+                    }
+                    echo esc_html(implode(' et ', $parts) . '.'); ?>
+                    <a href="<?php echo esc_url($codes_url . $event_link); ?>">Voir les codes d'inscription</a>
+                </p></div>
+            <?php endif; ?>
+            
+            <!-- Cartes de statistiques -->
+            <div class="qrk-dashboard-cards">
+                <a class="qrk-dashboard-card<?php echo $stats['pending_families'] > 0 ? ' qrk-dashboard-card-alert' : ''; ?>"
+                   href="<?php echo esc_url($families_url . $event_link); ?>">
+                    <span class="qrk-dashboard-card-number"><?php echo esc_html($stats['pending_families']); ?></span>
+                    <span class="qrk-dashboard-card-label">Dossiers en attente de validation</span>
+                </a>
+                <a class="qrk-dashboard-card<?php echo $stats['pending_changes'] > 0 ? ' qrk-dashboard-card-alert' : ''; ?>"
+                   href="<?php echo esc_url($families_url . $event_link); ?>">
+                    <span class="qrk-dashboard-card-number"><?php echo esc_html($stats['pending_changes']); ?></span>
+                    <span class="qrk-dashboard-card-label">Modifications en attente</span>
+                </a>
+                <a class="qrk-dashboard-card" href="<?php echo esc_url($families_url . $event_link); ?>">
+                    <span class="qrk-dashboard-card-number"><?php echo esc_html($stats['approved_families']); ?></span>
+                    <span class="qrk-dashboard-card-label">Familles approuvées</span>
+                </a>
+                <a class="qrk-dashboard-card" href="<?php echo esc_url($participants_url . $event_link); ?>">
+                    <span class="qrk-dashboard-card-number"><?php echo esc_html($stats['participants']); ?></span>
+                    <span class="qrk-dashboard-card-label">Participants total</span>
+                </a>
+                <a class="qrk-dashboard-card" href="<?php echo esc_url($codes_url . $event_link); ?>">
+                    <span class="qrk-dashboard-card-number"><?php echo esc_html($stats['active_codes']); ?></span>
+                    <span class="qrk-dashboard-card-label">Codes actifs</span>
+                </a>
+                <a class="qrk-dashboard-card" href="<?php echo esc_url($codes_url . $event_link); ?>">
+                    <span class="qrk-dashboard-card-number"><?php echo esc_html($stats['remaining_uses']); ?></span>
+                    <span class="qrk-dashboard-card-label">Inscriptions encore possibles</span>
+                </a>
+                <a class="qrk-dashboard-card" href="<?php echo esc_url($participants_url . $event_link); ?>">
+                    <span class="qrk-dashboard-card-number"><?php echo esc_html($stats['places_used']); ?></span>
+                    <span class="qrk-dashboard-card-label">Places utilisées</span>
+                </a>
+            </div>
+            
+            <div class="qrk-dashboard-columns">
+                <div class="qrk-dashboard-col">
+                    <!-- Actions rapides : en attente de validation -->
+                    <div class="qrk-dashboard-section">
+                        <h2>En attente de validation</h2>
+                        <?php if (empty($pending_families)): ?>
+                            <p class="qrk-dashboard-empty">Aucun dossier famille en attente. 👍</p>
+                        <?php else: ?>
+                            <table class="widefat striped qrk-dashboard-table">
+                                <thead><tr>
+                                    <th>Adulte 1</th>
+                                    <th>Enfants</th>
+                                    <th>Total</th>
+                                    <th>École</th>
+                                    <th>Date</th>
+                                    <th>Actions</th>
+                                </tr></thead>
+                                <tbody>
+                                <?php foreach ($pending_families as $family): ?>
+                                    <tr>
+                                        <td><?php echo esc_html(trim($family->adult1_first_name . ' ' . $family->adult1_last_name)); ?></td>
+                                        <td><?php echo esc_html($family->children_count); ?></td>
+                                        <td><strong><?php echo esc_html($family->total); ?></strong></td>
+                                        <td><?php echo esc_html($family->school ?: '—'); ?></td>
+                                        <td><?php echo esc_html(mysql2date('d/m/Y H:i', $family->created_at)); ?></td>
+                                        <td class="qrk-dashboard-actions">
+                                            <form method="post" style="display:inline;" onsubmit="return confirm('Approuver ce dossier famille et créer le participant avec son QR code ?');">
+                                                <?php wp_nonce_field('qr_kermesse_dashboard', 'qr_kermesse_dashboard_nonce'); ?>
+                                                <input type="hidden" name="dashboard_action" value="approve">
+                                                <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                                <button type="submit" class="button button-primary button-small">Approuver</button>
+                                            </form>
+                                            <form method="post" style="display:inline;" onsubmit="return confirm('Rejeter ce dossier famille ?');">
+                                                <?php wp_nonce_field('qr_kermesse_dashboard', 'qr_kermesse_dashboard_nonce'); ?>
+                                                <input type="hidden" name="dashboard_action" value="reject">
+                                                <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                                <button type="submit" class="button button-small button-link-delete">Rejeter</button>
+                                            </form>
+                                            <a class="button button-small" href="<?php echo esc_url($families_url . $event_link); ?>">Voir</a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                            <?php if ($stats['pending_families_total'] > count($pending_families)): ?>
+                                <p class="qrk-dashboard-more">
+                                    <a href="<?php echo esc_url($families_url . $event_link); ?>">Voir les <?php echo esc_html($stats['pending_families_total']); ?> dossiers</a>
+                                </p>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                    
+                    <!-- Modifications en attente -->
+                    <div class="qrk-dashboard-section">
+                        <h2>Modifications en attente</h2>
+                        <?php if (empty($pending_changes_families)): ?>
+                            <p class="qrk-dashboard-empty">Aucune modification proposée en attente.</p>
+                        <?php else: ?>
+                            <table class="widefat striped qrk-dashboard-table">
+                                <thead><tr>
+                                    <th>Dossier</th>
+                                    <th>Adulte 1</th>
+                                    <th>Proposée le</th>
+                                    <th>Actions</th>
+                                </tr></thead>
+                                <tbody>
+                                <?php foreach ($pending_changes_families as $family): ?>
+                                    <tr>
+                                        <td><span style="background:#cfe2ff;color:#084298;padding:2px 8px;border-radius:4px;">Modification en attente</span></td>
+                                        <td><?php echo esc_html(trim($family->adult1_first_name . ' ' . $family->adult1_last_name)); ?></td>
+                                        <td><?php echo !empty($family->pending_changes_at) ? esc_html(mysql2date('d/m/Y H:i', $family->pending_changes_at)) : '—'; ?></td>
+                                        <td class="qrk-dashboard-actions">
+                                            <form method="post" style="display:inline;" onsubmit="return confirm('Appliquer ces modifications au dossier et au participant famille ?');">
+                                                <?php wp_nonce_field('qr_kermesse_dashboard', 'qr_kermesse_dashboard_nonce'); ?>
+                                                <input type="hidden" name="dashboard_action" value="apply_changes">
+                                                <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                                <button type="submit" class="button button-primary button-small">Appliquer</button>
+                                            </form>
+                                            <form method="post" style="display:inline;" onsubmit="return confirm('Rejeter ces modifications proposées ?');">
+                                                <?php wp_nonce_field('qr_kermesse_dashboard', 'qr_kermesse_dashboard_nonce'); ?>
+                                                <input type="hidden" name="dashboard_action" value="reject_changes">
+                                                <input type="hidden" name="family_id" value="<?php echo esc_attr($family->id); ?>">
+                                                <button type="submit" class="button button-small button-link-delete">Rejeter</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                
+                <div class="qrk-dashboard-col">
+                    <!-- Dernières inscriptions -->
+                    <div class="qrk-dashboard-section">
+                        <h2>Dernières inscriptions</h2>
+                        <?php if (empty($latest_participants)): ?>
+                            <p class="qrk-dashboard-empty">Aucun participant pour cet événement.</p>
+                        <?php else: ?>
+                            <table class="widefat striped qrk-dashboard-table">
+                                <thead><tr>
+                                    <th>Nom</th>
+                                    <th>Email</th>
+                                    <th>Total</th>
+                                    <th>Source</th>
+                                    <th>Statut</th>
+                                    <th>Date</th>
+                                </tr></thead>
+                                <tbody>
+                                <?php foreach ($latest_participants as $participant):
+                                    $sources = ['admin' => 'Admin', 'self' => 'Self', 'self_family' => 'Famille'];
+                                    $statuses = ['registered' => 'Inscrit', 'checked_in' => 'Arrivé', 'cancelled' => 'Annulé'];
+                                ?>
+                                    <tr>
+                                        <td><?php echo esc_html($participant->name); ?></td>
+                                        <td><?php echo esc_html($participant->email); ?></td>
+                                        <td><?php echo esc_html($participant->guest_quota); ?></td>
+                                        <td><?php echo esc_html($sources[$participant->source] ?? $participant->source); ?></td>
+                                        <td><?php echo esc_html($statuses[$participant->status] ?? $participant->status); ?></td>
+                                        <td><?php echo esc_html(mysql2date('d/m/Y H:i', $participant->created_at)); ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                            <p class="qrk-dashboard-more">
+                                <a href="<?php echo esc_url($participants_url . $event_link); ?>">Voir tous les participants</a>
+                            </p>
+                        <?php endif; ?>
+                    </div>
+                    
+                    <!-- État des codes -->
+                    <div class="qrk-dashboard-section">
+                        <h2>État des codes</h2>
+                        <?php if (empty($active_codes)): ?>
+                            <p class="qrk-dashboard-empty">Aucun code actif pour cet événement.</p>
+                        <?php else: ?>
+                            <table class="widefat striped qrk-dashboard-table">
+                                <thead><tr>
+                                    <th>Code</th>
+                                    <th>Groupe</th>
+                                    <th>Usage</th>
+                                    <th>Expiration</th>
+                                </tr></thead>
+                                <tbody>
+                                <?php foreach ($active_codes as $code):
+                                    $max = max(intval($code->max_uses), 1);
+                                    $pct = min(100, round(intval($code->used_count) / $max * 100));
+                                ?>
+                                    <tr>
+                                        <td><code><?php echo esc_html($code->code); ?></code></td>
+                                        <td><?php echo esc_html($code->label ?: '—'); ?></td>
+                                        <td>
+                                            <span class="qrk-dashboard-usage"><?php echo esc_html(intval($code->used_count) . '/' . intval($code->max_uses)); ?></span>
+                                            <span class="qrk-dashboard-progress"><span class="qrk-dashboard-progress-bar" style="width:<?php echo esc_attr($pct); ?>%;"></span></span>
+                                        </td>
+                                        <td><?php echo !empty($code->expires_at) ? esc_html(mysql2date('d/m/Y', $code->expires_at)) : '—'; ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                            <p class="qrk-dashboard-more">
+                                <a href="<?php echo esc_url($codes_url . $event_link); ?>">Gérer les codes d'inscription</a>
+                            </p>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <?php endif; ?>
+        </div>
+        <?php
+    }
+    
     private function get_greeting() {
         $hour = (int) current_time('H');
         
