@@ -3225,6 +3225,14 @@ class QR_Kermesse_Public {
         if ($existing_family) {
             wp_die('Un dossier existe déjà avec cet email — utilisez le lien reçu par email.');
         }
+        // Email également unique chez les participants de l'événement (contrainte UNIQUE en base)
+        $existing_participant = $this->database->get_var(
+            "SELECT id FROM {$this->database->get_table_name('participants')} WHERE event_id = %d AND email = %s",
+            [$code_row->event_id, $email]
+        );
+        if ($existing_participant) {
+            wp_die('Un accès existe déjà avec cet email pour cet événement — utilisez le lien de modification reçu par email.');
+        }
         
         // Incrément atomique du compteur du code (protection contre les courses)
         $affected = $this->database->update_with_count_guard(

@@ -3150,8 +3150,13 @@ class QR_Kermesse_Admin {
         $total = $adults + count($children) + count($guests);
         
         // Création du participant famille (UN seul QR pour toute la famille)
-        // Tolérant : retirer les colonnes qui n'existent pas dans la table (site pas encore migré)
+        // Contrainte UNIQUE (event_id, email) : si un participant existe déjà pour ce couple,
+        // on le RÉUTILISE au lieu d'échouer (ex : approbation précédente interrompue)
         $security = QR_Kermesse_Security::get_instance();
+        $existing = $database->get_row(
+            "SELECT id, source FROM {$database->get_table_name('participants')} WHERE event_id = %d AND email = %s",
+            [intval($family->event_id), $family->email]
+        );
         $p_data = [
             'event_id' => intval($family->event_id),
             'name' => 'FAMILLE ' . $family->adult1_last_name,
@@ -3174,7 +3179,16 @@ class QR_Kermesse_Admin {
                 unset($p_data[$k]);
             }
         }
-        $participant_id = $database->insert('participants', $p_data);
+        if ($existing && $existing->id) {
+            // Réutiliser le participant existant : mettre à jour nom/quota/QR sans dupliquer
+            $participant_id = (int)$existing->id;
+            $upd = $p_data;
+            unset($upd['created_at']);
+            $database->update('participants', $upd, ['id' => $participant_id]);
+            error_log('QR Kermesse: participant famille réutilisé #' . $participant_id . ' (email déjà présent dans cet événement)');
+        } else {
+            $participant_id = $database->insert('participants', $p_data);
+        }
         if (!$participant_id) {
             $db_err = method_exists($database, 'get_last_error') ? $database->get_last_error() : '';
             error_log('QR Kermesse: Échec création participant famille - ' . $db_err);
