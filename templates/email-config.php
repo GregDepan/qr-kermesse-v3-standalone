@@ -122,7 +122,32 @@ if ($database) {
                                 </td>
                             </tr>
                         </table>
-                        
+                        </div>
+
+                        <!-- Expéditeur : indépendant du SMTP (appliqué aussi en mail par défaut de WordPress) -->
+                        <h3>📨 Expéditeur des emails</h3>
+                        <table class="form-table">
+                            <tr>
+                                <th scope="row">
+                                    <label for="from_email">Email expéditeur</label>
+                                </th>
+                                <td>
+                                    <input type="email" id="from_email" name="from_email" value="<?php echo esc_attr($smtp_config['from_email']); ?>" class="regular-text">
+                                    <p class="description">Laissez vide pour utiliser l'email par défaut de WordPress</p>
+                                </td>
+                            </tr>
+
+                            <tr>
+                                <th scope="row">
+                                    <label for="from_name">Nom expéditeur</label>
+                                </th>
+                                <td>
+                                    <input type="text" id="from_name" name="from_name" value="<?php echo esc_attr($smtp_config['from_name']); ?>" class="regular-text">
+                                    <p class="description">Appliqué même sans SMTP — laissez vide pour utiliser le titre du site</p>
+                                </td>
+                            </tr>
+                        </table>
+
                         <div id="smtp-settings" style="<?php echo $smtp_config['enabled'] ? '' : 'display: none;'; ?>">
                             <h3>🌐 Paramètres du serveur</h3>
                             <table class="form-table">
@@ -194,28 +219,6 @@ if ($database) {
                                     <td>
                                         <input type="password" id="smtp_password" name="smtp_password" value="<?php echo esc_attr($smtp_config['password']); ?>" class="regular-text" autocomplete="current-password">
                                         <p class="description">⚠️ Pour Gmail, utilisez un mot de passe d'application</p>
-                                    </td>
-                                </tr>
-                            </table>
-                            
-                            <h3>📨 Paramètres d'expédition</h3>
-                            <table class="form-table">
-                                <tr>
-                                    <th scope="row">
-                                        <label for="from_email">Email expéditeur</label>
-                                    </th>
-                                    <td>
-                                        <input type="email" id="from_email" name="from_email" value="<?php echo esc_attr($smtp_config['from_email']); ?>" class="regular-text">
-                                        <p class="description">Laissez vide pour utiliser l'email par défaut de WordPress</p>
-                                    </td>
-                                </tr>
-                                
-                                <tr>
-                                    <th scope="row">
-                                        <label for="from_name">Nom expéditeur</label>
-                                    </th>
-                                    <td>
-                                        <input type="text" id="from_name" name="from_name" value="<?php echo esc_attr($smtp_config['from_name']); ?>" class="regular-text">
                                     </td>
                                 </tr>
                             </table>
