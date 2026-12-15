@@ -2,6 +2,13 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.44] - 2026-12-15
+
+### Modifié
+- **En-tête refait** : bandeau violet supprimé → titre sobre + sous-titre, accès rapides en pastilles à droite, onglets natifs WordPress (plus de doublon de navigation)
+- Les titres en majuscules collés dans les onglets Dossiers et Quotas sont retirés
+- L'onglet Dossiers signale les participants d'un événement qui n'ont pas de dossier famille (ancien système ou création admin) avec un lien vers Participants
+
 ## [3.0.43] - 2026-12-15
 
 ### Corrigé / Modifié

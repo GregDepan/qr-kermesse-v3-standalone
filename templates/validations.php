@@ -45,10 +45,24 @@ if (!function_exists('qrk_validations_status_label')) {
 }
 ?>
 <div class="wrap qr-kermesse-admin qrk-page">
-    <div class="qr-kermesse-page-header">
-        <div class="qr-kermesse-page-title">
-            <h1><span class="dashicons dashicons-yes-alt"></span> Validations</h1>
-            <p class="qr-kermesse-page-subtitle">Dossiers famille, modifications proposées et demandes de quota — une seule file de traitement</p>
+    <div class="qrk-pagehead">
+        <div class="qrk-pagehead-main">
+            <h1 class="qrk-pagehead-title">Validations</h1>
+            <p class="qrk-pagehead-sub">Dossiers famille · modifications parentales · demandes de quota — tout se traite ici</p>
+        </div>
+        <div class="qrk-pagehead-chips">
+            <a href="<?php echo esc_url($validations_base); ?>&tab=todo" class="qrk-chip<?php echo $valid_tab === 'todo' ? ' qrk-chip-active' : ''; ?>">
+                À valider <strong><?php echo count($todo_rows); ?></strong>
+            </a>
+            <a href="<?php echo esc_url($validations_base); ?>&tab=families&embed=validations" class="qrk-chip<?php echo $valid_tab === 'families' ? ' qrk-chip-active' : ''; ?>">
+                Dossiers famille
+            </a>
+            <a href="<?php echo esc_url($validations_base); ?>&tab=quotas&embed=validations" class="qrk-chip<?php echo $valid_tab === 'quotas' ? ' qrk-chip-active' : ''; ?>">
+                Quotas
+            </a>
+            <a href="<?php echo esc_url($validations_base); ?>&tab=history" class="qrk-chip<?php echo $valid_tab === 'history' ? ' qrk-chip-active' : ''; ?>">
+                Historique
+            </a>
         </div>
     </div>
 
@@ -64,7 +78,23 @@ if (!function_exists('qrk_validations_status_label')) {
     /* Validations : pleine largeur + présentation unifiée entre onglets */
     .qr-kermesse-admin.qrk-page { max-width: 100% !important; }
 
+    /* En-tête sobre : titre + sous-titre à gauche, accès rapides à droite */
+    .qrk-pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 4px 0 14px; border-bottom: 1px solid #dcdcde; margin-bottom: 16px; }
+    .qrk-pagehead-title { margin: 0; padding: 0; font-size: 23px; line-height: 1.2; font-weight: 700; color: #1d2327; display: flex; align-items: center; gap: 10px; }
+    .qrk-pagehead-sub { margin: 4px 0 0; font-size: 13px; color: #646970; }
+    .qrk-pagehead-chips { display: flex; gap: 8px; flex-shrink: 0; }
+    .qrk-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: 1px solid #c3c4c7; border-radius: 6px; background: #fff; color: #2c3338; font-size: 13px; font-weight: 600; text-decoration: none; }
+    .qrk-chip strong { font-size: 12px; background: #f0f0f1; border-radius: 9px; padding: 1px 8px; color: #2c3338; }
+    .qrk-chip.qrk-chip-active { background: #2271b1; border-color: #2271b1; color: #fff; }
+    .qrk-chip.qrk-chip-active strong { background: rgba(255,255,255,.22); color: #fff; }
+    .qrk-chip:hover { border-color: #2271b1; color: #2271b1; }
+    .qrk-chip.qrk-chip-active:hover { color: #fff; }
+    @media (max-width: 960px) { .qrk-pagehead { flex-direction: column; align-items: flex-start; } }
+
     /* Cartes unifiées (.qrk-card : PAS « .card », collision avec WP forms.min.css max-width:520px) */
+    .qrk-tabcount { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 6px; margin-left: 6px; border-radius: 9px; background: #c3c4c7; color: #fff; font-size: 11px; font-weight: 700; vertical-align: middle; }
+    .qrk-tabcount.qrk-tabcount-hot { background: #d63638; }
+
     .qrk-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
     #qrk-validations-content .qr-kermesse-card {
         background: #fff; border: 1px solid #c3c4c7; border-radius: 8px;
@@ -106,27 +136,16 @@ if (!function_exists('qrk_validations_status_label')) {
     </style>
 
     <!-- Onglets -->
-    <nav class="qrk-tabs" style="display:flex;gap:4px;border-bottom:2px solid #2271b1;margin-bottom:14px;">
-        <a class="qrk-tab <?php echo $valid_tab === 'todo' ? 'qrk-tab-active' : ''; ?>"
-           href="<?php echo esc_url($validations_base); ?>&tab=todo"
-           style="padding:9px 16px;background:<?php echo $valid_tab === 'todo' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;display:flex;gap:7px;align-items:center;">
-            📥 À valider <span style="background:<?php echo count($todo_rows) > 0 ? '#d63638' : '#c3c4c7'; ?>;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;"><?php echo count($todo_rows); ?></span>
-        </a>
-        <a class="qrk-tab <?php echo $valid_tab === 'families' ? 'qrk-tab-active' : ''; ?>"
-           href="<?php echo esc_url($validations_base); ?>&tab=families"
-           style="padding:9px 16px;background:<?php echo $valid_tab === 'families' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;">
-            Dossiers famille
-        </a>
-        <a class="qrk-tab <?php echo $valid_tab === 'quotas' ? 'qrk-tab-active' : ''; ?>"
-           href="<?php echo esc_url($validations_base); ?>&tab=quotas"
-           style="padding:9px 16px;background:<?php echo $valid_tab === 'quotas' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;">
-            Quotas (complet)
-        </a>
-        <a class="qrk-tab <?php echo $valid_tab === 'history' ? 'qrk-tab-active' : ''; ?>"
-           href="<?php echo esc_url($validations_base); ?>&tab=history"
-           style="padding:9px 16px;background:<?php echo $valid_tab === 'history' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;">
-            🗂️ Historique
-        </a>
+    <nav class="nav-tab-wrapper qrk-tabwrap">
+        <a class="nav-tab <?php echo $valid_tab === 'todo' ? 'nav-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=todo">📥 À valider
+            <span class="qrk-tabcount<?php echo count($todo_rows) > 0 ? ' qrk-tabcount-hot' : ''; ?>"><?php echo count($todo_rows); ?></span></a>
+        <a class="nav-tab <?php echo $valid_tab === 'families' ? 'nav-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=families&embed=validations">Dossiers famille</a>
+        <a class="nav-tab <?php echo $valid_tab === 'quotas' ? 'nav-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=quotas&embed=validations">Quotas</a>
+        <a class="nav-tab <?php echo $valid_tab === 'history' ? 'nav-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=history">🗂️ Historique</a>
     </nav>
 
     <div id="qrk-validations-content">
@@ -465,12 +484,20 @@ if (!function_exists('qrk_validations_status_label')) {
         </script>
 
     <?php elseif ($valid_tab === 'families'): ?>
-        <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#135e96;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Dossiers famille — liste complète, validation, correction et actions en masse</p>
-            <?php ob_start(); $this->families_page(); echo ob_get_clean(); ?>
+        <?php
+        $qrk_ev = intval($_GET['event_id'] ?? ($families_event_selected ?? 0));
+        $qrk_db = QR_Kermesse_Database::get_instance();
+        $qrk_bare = $qrk_ev > 0 ? $qrk_db->get_results(
+            "SELECT id, name FROM {$qrk_db->get_table_name('participants')} WHERE event_id = %d AND id NOT IN (SELECT COALESCE(participant_id, 0) FROM {$qrk_db->get_table_name('families')} WHERE event_id = %d AND participant_id > 0)",
+            [$qrk_ev, $qrk_ev]
+        ) : [];
+        if (!empty($qrk_bare)) : ?>
+        <div class="notice notice-info" style="margin:0 0 14px;"><p>ℹ️ <?php echo count($qrk_bare); ?> participant(s) de cet événement n'ont pas de dossier famille (créés par l'ancien système ou directement en admin) — ils figurent dans <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $qrk_ev); ?>">Participants</a>, pas ici.</p></div>
+        <?php endif; ?>
+        <?php ob_start(); $this->families_page(); echo ob_get_clean(); ?>
 
     <?php elseif ($valid_tab === 'quotas'): ?>
-        <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#008a4b;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Demandes de quota — vue détaillée complète</p>
-            <?php include QR_KERMESSE_PATH . 'templates/quota-requests.php'; ?>
+        <?php include QR_KERMESSE_PATH . 'templates/quota-requests.php'; ?>
 
     <?php else: /* history */ ?>
         <?php
