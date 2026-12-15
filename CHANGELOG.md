@@ -2,6 +2,11 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.45] - 2026-12-15
+
+### Retiré
+- Les notices « 💡 Information » (templates d'emails) et « 🔒 Code validé » ne s'affichent plus sur l'onglet Quotas de la page Validations
+
 ## [3.0.44] - 2026-12-15
 
 ### Modifié

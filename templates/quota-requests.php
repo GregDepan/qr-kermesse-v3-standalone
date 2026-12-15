@@ -78,21 +78,6 @@ if ((($_GET['page'] ?? '') === 'qr-kermesse-validations' || ($_GET['embed'] ?? '
 }
 ?>
 
-<!-- Information sur les templates d'emails -->
-<div class="notice notice-info">
-    <p><strong>💡 Information :</strong> Les emails d'approbation/rejet utilisent les templates configurés dans 
-    <a href="<?php echo admin_url('admin.php?page=qr-kermesse-emails'); ?>">la gestion des templates d'emails</a>. 
-    Si aucun template personnalisé n'est défini, un message par défaut sera envoyé.</p>
-</div>
-
-<?php if ((($_GET['page'] ?? '') === 'qr-kermesse-validations' || ($_GET['embed'] ?? '') === 'validations')) : ?>
-<!-- ⚠️ AVERTISSEMENT DÉVELOPPEUR ⚠️ -->
-<div class="notice notice-warning" style="border-left: 4px solid #ffb900;">
-    <p><strong>🔒 Code validé et intégré</strong> - Les fonctions AJAX et templates d'emails sont fonctionnels. 
-    <strong>Ne pas modifier</strong> sans validation préalable.</p>
-</div>
-<?php endif; ?>
-
 <!-- Statistiques -->
 <div class="qr-kermesse-stats-row">
     <div class="qr-kermesse-stat-card">
