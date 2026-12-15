@@ -1787,7 +1787,10 @@ class QR_Kermesse_Admin {
         }
         
         // ----- Onglet actif -----
-        $valid_tab = in_array($_GET['tab'] ?? '', ['todo', 'families', 'quotas', 'participants', 'history'], true) ? $_GET['tab'] : 'todo';
+        // Onglets fusionnés : « Quotas » et « Participants » forment désormais « Suivi participants ».
+        // (tab=quotas conservé pour compat des deep-links → affiché comme participants)
+        $valid_tab = ($_GET['tab'] ?? '') === 'quotas' ? 'participants'
+            : (in_array($_GET['tab'] ?? '', ['todo', 'families', 'participants', 'history'], true) ? $_GET['tab'] : 'todo');
         
         // ----- Données de la file unifiée -----
         $todo_rows = [];

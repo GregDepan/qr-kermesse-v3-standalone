@@ -200,8 +200,32 @@ if (class_exists('QR_Kermesse_Participants')) {
                     </tr>
                 </thead>
                 <tbody>
+                    <?php
+                    // Historique des modifications de quota (demandes participant_requests de l'événement)
+                    $qrk_quota_hist = [];
+                    if (!empty($event) && class_exists('QR_Kermesse_Database')) {
+                        $qrk_dbq = QR_Kermesse_Database::get_instance();
+                        $qrk_qrows = $qrk_dbq->get_results(
+                            "SELECT pr.* FROM {$qrk_dbq->get_table_name('participant_requests')} pr
+                             INNER JOIN {$qrk_dbq->get_table_name('participants')} pp ON pp.id = pr.participant_id
+                             WHERE pp.event_id = %d ORDER BY pr.created_at DESC",
+                            [$event->id]
+                        );
+                        foreach ((array) $qrk_qrows as $qrk_q) {
+                            $qrk_quota_hist[$qrk_q->participant_id][] = $qrk_q;
+                        }
+                    }
+                    ?>
                     <?php foreach ($participants as $participant): ?>
-                    <tr data-participant-id="<?php echo $participant->id; ?>" class="participant-row">
+                    <tr data-participant-id="<?php echo $participant->id; ?>" class="participant-row"
+                        data-quota-count="<?php echo isset($qrk_quota_hist[$participant->id]) ? count($qrk_quota_hist[$participant->id]) : 0; ?>"
+                        data-quota-history="<?php echo esc_attr(json_encode(array_map(function($q){ return [
+                            'date' => date('d/m/Y H:i', strtotime($q->created_at)),
+                            'from' => (int) $q->old_quota,
+                            'to'   => (int) $q->new_quota,
+                            'reason' => (string) $q->reason,
+                            'status' => (string) $q->status,
+                        ]; }, $qrk_quota_hist[$participant->id] ?? []), JSON_UNESCAPED_UNICODE)); ?>">
                         <td><input type="checkbox" class="participant-checkbox" value="<?php echo $participant->id; ?>"></td>
                         <td>
                             <div class="participant-info">
@@ -248,10 +272,15 @@ if (class_exists('QR_Kermesse_Participants')) {
                             </span>
                         </td>
                         <td>
-                            <div class="quota-display">
-                                <span class="quota-total"><?php echo $participant->guest_quota; ?></span>
-                                <?php if (isset($participant->remaining_quota) && $participant->remaining_quota != $participant->guest_quota): ?>
-                                    <small class="quota-remaining">(reste: <?php echo max(0, $participant->remaining_quota); ?>)</small>
+                            <div class="quota-display" style="display:flex;align-items:center;gap:6px;">
+                                <div>
+                                    <span class="quota-total"><?php echo $participant->guest_quota; ?></span>
+                                    <?php if (isset($participant->remaining_quota) && $participant->remaining_quota != $participant->guest_quota): ?>
+                                        <small class="quota-remaining">(reste: <?php echo max(0, $participant->remaining_quota); ?>)</small>
+                                    <?php endif; ?>
+                                </div>
+                                <?php if (!empty($qrk_quota_hist[$participant->id])): ?>
+                                    <span class="qrk-badge qrk-badge-info" style="cursor:pointer;" onclick="openQuotaHistory(<?php echo $participant->id; ?>);" title="Voir l'historique des modifications de quota">📋 <?php echo count($qrk_quota_hist[$participant->id]); ?></span>
                                 <?php endif; ?>
                             </div>
                         </td>
@@ -508,6 +537,16 @@ if (class_exists('QR_Kermesse_Participants')) {
 </div>
 
 <!-- Modal pour les détails des scans compact -->
+<div id="quota-history-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999999; display: none; justify-content: center; align-items: center; padding: 15px; box-sizing: border-box;">
+    <div style="background: white; border-radius: 10px; width: 100%; max-width: 640px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden;">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #1d2327; color: white;">
+            <h3 style="margin: 0; font-size: 1.1em; font-weight: 600;">📋 Historique des modifications de quota</h3>
+            <button onclick="document.getElementById('quota-history-modal').style.display='none'" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: white; font-size: 22px; font-weight: bold; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;">&times;</button>
+        </div>
+        <div id="quota-history-body" style="flex: 1; overflow-y: auto; padding: 18px; background: white;"></div>
+    </div>
+</div>
+
 <div id="scan-details-modal" class="qr-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999999; display: none; justify-content: center; align-items: center; padding: 15px; box-sizing: border-box;">
     <div style="background: white; border-radius: 12px; width: 100%; max-width: 650px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 15px 35px rgba(0,0,0,0.2); overflow: hidden;">
         <!-- Header compact -->
@@ -832,6 +871,31 @@ document.addEventListener('keydown', function(e) {
 });
 
 // Fonctionnalité de recherche en temps réel
+function openQuotaHistory(participantId) {
+    const row = document.querySelector('tr[data-participant-id="' + participantId + '"]');
+    if (!row) return;
+    const history = JSON.parse(row.getAttribute('data-quota-history') || '[]');
+    const name = (row.querySelector('.participant-info strong') || {}).textContent || '';
+    const statusLabels = { pending: '⏳ En attente', approved: '✅ Approuvée', rejected: '❌ Refusée' };
+    const body = document.getElementById('quota-history-body');
+    if (!history.length) {
+        body.innerHTML = '<p style="color:#646970;">Aucune modification de quota pour ' + name + '.</p>';
+    } else {
+        let html = '<table class="widefat"><thead><tr><th>Date</th><th>Modification</th><th>Motif</th><th>Statut</th></tr></thead><tbody>';
+        history.forEach(h => {
+            html += '<tr>'
+                + '<td style="white-space:nowrap;">' + h.date + '</td>'
+                + '<td style="white-space:nowrap;"><strong>' + h.from + '</strong> → <strong>' + h.to + '</strong> invités</td>'
+                + '<td>' + (h.reason ? h.reason : '—') + '</td>'
+                + '<td>' + (statusLabels[h.status] || h.status) + '</td>'
+                + '</tr>';
+        });
+        html += '</tbody></table>';
+        body.innerHTML = html;
+    }
+    document.getElementById('quota-history-modal').style.display = 'flex';
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const searchInput = document.getElementById('participant-search');
     const tableRows = document.querySelectorAll('.participants-table tbody tr');

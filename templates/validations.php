@@ -144,10 +144,8 @@ if (!function_exists('qrk_validations_status_label')) {
             <span class="qrk-tabcount<?php echo count($todo_rows) > 0 ? ' qrk-tabcount-hot' : ''; ?>"><?php echo count($todo_rows); ?></span></a>
         <a class="nav-tab <?php echo $valid_tab === 'families' ? 'nav-tab-active' : ''; ?>"
            href="<?php echo esc_url($validations_base); ?>&tab=families&embed=validations">Dossiers famille</a>
-        <a class="nav-tab <?php echo $valid_tab === 'quotas' ? 'nav-tab-active' : ''; ?>"
-           href="<?php echo esc_url($validations_base); ?>&tab=quotas&embed=validations">Quotas</a>
         <a class="nav-tab <?php echo $valid_tab === 'participants' ? 'nav-tab-active' : ''; ?>"
-           href="<?php echo esc_url($validations_base); ?>&tab=participants&embed=validations">Participants</a>
+           href="<?php echo esc_url($validations_base); ?>&tab=participants&embed=validations">Suivi participants</a>
         <a class="nav-tab <?php echo $valid_tab === 'history' ? 'nav-tab-active' : ''; ?>"
            href="<?php echo esc_url($validations_base); ?>&tab=history">🗂️ Historique</a>
     </nav>
