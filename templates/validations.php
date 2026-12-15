@@ -1,0 +1,491 @@
+<?php
+/**
+ * Page unifiée « Validations » (3.0.41)
+ * Onglets : À valider (file unifiée dossiers + modifications + quotas) ·
+ *           Dossiers famille (page complète existante) · Quotas (page complète existante) ·
+ *           Historique (lecture seule).
+ * Les quotas utilisent l'endpoint AJAX validé qr_kermesse_approve_request.
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+$families_nonce = wp_create_nonce('qr_kermesse_families');
+$quota_nonce = wp_create_nonce('qr_kermesse_admin');
+$validations_base = admin_url('admin.php?page=qr-kermesse-validations');
+
+// Aperçu d'un dossier (enfants + invités chargés ponctuellement)
+if (!function_exists('qrk_validations_family_children')) {
+    function qrk_validations_family_children($database, $family_id) {
+        return (array) $database->get_results(
+            "SELECT first_name, last_name, class_name FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id",
+            [$family_id]
+        );
+    }
+}
+if (!function_exists('qrk_validations_family_guests')) {
+    function qrk_validations_family_guests($database, $family_id) {
+        return (array) $database->get_results(
+            "SELECT first_name, last_name FROM {$database->get_table_name('family_guests')} WHERE family_id = %d ORDER BY id",
+            [$family_id]
+        );
+    }
+}
+// Libellé type
+if (!function_exists('qrk_validations_status_label')) {
+    function qrk_validations_status_label($status) {
+        $labels = [
+            'approved' => '✅ Validé',
+            'rejected' => '❌ Rejeté',
+            'removed' => '🗑️ Supprimé',
+        ];
+        return $labels[$status] ?? esc_html($status);
+    }
+}
+?>
+<div class="wrap qr-kermesse-admin">
+    <div class="qr-kermesse-page-header">
+        <div class="qr-kermesse-page-title">
+            <h1><span class="dashicons dashicons-yes-alt"></span> Validations</h1>
+            <p class="qr-kermesse-page-subtitle">Dossiers famille, modifications proposées et demandes de quota — une seule file de traitement</p>
+        </div>
+    </div>
+
+    <?php foreach ($messages as $m): ?>
+        <div class="notice notice-success is-dismissible"><p>✅ <?php echo esc_html($m); ?></p></div>
+    <?php endforeach; ?>
+    <?php foreach ($errors as $e): ?>
+        <div class="notice notice-error is-dismissible"><p>⚠️ <?php echo esc_html($e); ?></p></div>
+    <?php endforeach; ?>
+    <div id="qrk-validations-notices"></div>
+
+    <!-- Onglets -->
+    <nav class="qrk-tabs" style="display:flex;gap:4px;border-bottom:2px solid #2271b1;margin-bottom:14px;">
+        <a class="qrk-tab <?php echo $valid_tab === 'todo' ? 'qrk-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=todo"
+           style="padding:9px 16px;background:<?php echo $valid_tab === 'todo' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;display:flex;gap:7px;align-items:center;">
+            📥 À valider <span style="background:<?php echo count($todo_rows) > 0 ? '#d63638' : '#c3c4c7'; ?>;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;"><?php echo count($todo_rows); ?></span>
+        </a>
+        <a class="qrk-tab <?php echo $valid_tab === 'families' ? 'qrk-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=families"
+           style="padding:9px 16px;background:<?php echo $valid_tab === 'families' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;">
+            Dossiers famille
+        </a>
+        <a class="qrk-tab <?php echo $valid_tab === 'quotas' ? 'qrk-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=quotas"
+           style="padding:9px 16px;background:<?php echo $valid_tab === 'quotas' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;">
+            Quotas (complet)
+        </a>
+        <a class="qrk-tab <?php echo $valid_tab === 'history' ? 'qrk-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=history"
+           style="padding:9px 16px;background:<?php echo $valid_tab === 'history' ? '#2271b1;color:#fff' : '#fff;color:#2271b1'; ?>;border:1px solid #c3c4c7;border-bottom:none;border-radius:6px 6px 0 0;font-weight:600;text-decoration:none;">
+            🗂️ Historique
+        </a>
+    </nav>
+
+    <?php if ($valid_tab === 'todo'): ?>
+
+        <?php if (empty($todo_rows)): ?>
+            <div class="qrk-empty" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;padding:40px;text-align:center;color:#787c82;">
+                <div style="font-size:32px;">🎉</div>
+                <p style="font-size:14px;">Rien à valider : aucune inscription, modification ou demande de quota en attente.</p>
+            </div>
+        <?php else: ?>
+        <!-- Barre de filtres + actions en masse -->
+        <form method="post" id="qrk-todo-bulk-form" style="margin-bottom:12px;">
+            <input type="hidden" name="qr_kermesse_families_nonce" value="<?php echo esc_attr($families_nonce); ?>">
+            <input type="hidden" name="validations_action" value="bulk_approve">
+            <input type="hidden" name="bulk_targets" id="qrk-bulk-targets" value="">
+            <input type="hidden" name="quota_msg" id="qrk-quota-msg" value="">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                <select id="qrk-filter-event" style="padding:5px 8px;">
+                    <option value="">Tous les événements</option>
+                    <?php foreach ((array) $events_list as $evl): ?>
+                        <option value="<?php echo esc_attr($evl->id); ?>"><?php echo esc_html($evl->name . ($evl->status !== 'active' ? ' (' . $evl->status . ')' : '')); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <select id="qrk-filter-type" style="padding:5px 8px;">
+                    <option value="">Tous les types</option>
+                    <option value="family">Dossiers</option>
+                    <option value="modification">Modifications</option>
+                    <option value="quota">Quotas</option>
+                </select>
+                <input type="text" id="qrk-filter-search" placeholder="🔍 Nom, email…" style="padding:5px 8px;width:220px;">
+                <span style="flex:1;"></span>
+                <span id="qrk-selection-info" style="color:#787c82;">Sélection : 0</span>
+                <button type="submit" class="button button-primary" id="qrk-bulk-approve">✔ Approuver la sélection</button>
+            </div>
+        </form>
+
+        <div class="card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;overflow:hidden;">
+            <table class="widefat" id="qrk-todo-table">
+                <thead><tr>
+                    <th style="width:2em;"><input type="checkbox" id="qrk-todo-select-all" title="Tout cocher"></th>
+                    <th style="width:130px;">Type</th>
+                    <th>Qui / Quoi</th>
+                    <th>Détail</th>
+                    <th style="width:14%;">Événement</th>
+                    <th style="width:90px;">Date</th>
+                    <th style="width:280px;">Actions</th>
+                    <th style="width:2em;"></th>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($todo_rows as $row): ?>
+                    <?php
+                    $kind = $row['kind'];
+                    $d = $row['data'];
+                    
+                    if ($kind === 'quota'): 
+                        $who = $d->participant_name ?: trim(($d->first_name ?? '') . ' ' . '');
+                        $who_email = $d->participant_email;
+                        $delta = intval($d->new_quota) - intval($d->current_quota);
+                        $detail = 'Quota d\'invités : ' . intval($d->current_quota) . ' → ' . intval($d->new_quota) . ' (' . ($delta > 0 ? '+' : '') . $delta . ')';
+                        if (!empty($d->message)) {
+                            $detail .= ' — « ' . mb_substr($d->message, 0, 80) . ' »';
+                        }
+                        $row_date = $d->created_at;
+                        $row_event = $d->event_name;
+                        $actions = 'quota';
+                    else:
+                        $who = 'Famille ' . $d->adult1_last_name;
+                        $who_email = $d->email;
+                        $row_date = ($kind === 'modification') ? ($d->pending_changes_at ?? $d->updated_at) : $d->created_at;
+                        $row_event = $d->event_name;
+                        $children = qrk_validations_family_children($database, $d->id);
+                        $guests = qrk_validations_family_guests($database, $d->id);
+                        
+                        if ($kind === 'family') {
+                            $n_adults = 1 + (!empty($d->adult2_first_name) ? 1 : 0);
+                            $detail = $n_adults . ' adulte(s) · ' . count($children) . ' enfant(s)' . (count($guests) > 0 ? ' · ' . count($guests) . ' invité(s)' : '');
+                            if (!empty($d->school)) {
+                                $detail .= ' · ' . $d->school;
+                            }
+                            $actions = 'family';
+                        } else {
+                            // Modification : diff entre la proposition et l'état actuel
+                            $proposal = $this->get_family_pending_proposal($d);
+                            $p_children = [];
+                            foreach ((array) ($proposal['children'] ?? []) as $pc) {
+                                $p_children[] = trim(($pc['first_name'] ?? '') . ' ' . ($pc['last_name'] ?? ''));
+                            }
+                            $c_children = array_map(function ($c) {
+                                return trim($c->first_name . ' ' . $c->last_name);
+                            }, $children);
+                            $added = array_diff($p_children, $c_children);
+                            $removed = array_diff($c_children, $p_children);
+                            $diff_parts = [];
+                            foreach ($added as $a) {
+                                $diff_parts[] = '➕ ' . $a;
+                            }
+                            foreach ($removed as $r) {
+                                $diff_parts[] = '➖ ' . $r;
+                            }
+                            if (isset($proposal['adult1_email']) && $proposal['adult1_email'] !== $d->email && !empty($proposal['adult1_email'])) {
+                                $diff_parts[] = '✉️ email : ' . $d->email . ' → ' . $proposal['adult1_email'];
+                            }
+                            if (isset($proposal['guests']) && count((array) $proposal['guests']) !== count($guests)) {
+                                $diff_parts[] = '👥 invités : ' . count($guests) . ' → ' . count((array) $proposal['guests']);
+                            }
+                            $detail = empty($diff_parts) ? 'Proposition du parent (voir détail)' : implode(' · ', array_map('esc_html', $diff_parts));
+                            $actions = 'modification';
+                        }
+                    endif;
+                    
+                    $row_id_attr = $kind . ':' . ($kind === 'quota' ? $d->id : $d->id);
+                    $row_key = ($kind === 'quota') ? 'q' . $d->id : $d->id;
+                    ?>
+                    <tr class="qrk-todo-row" data-kind="<?php echo esc_attr($kind); ?>"
+                        data-event="<?php echo esc_attr($d->event_id ?? ''); ?>"
+                        data-search="<?php echo esc_attr(mb_strtolower($who . ' ' . $who_email)); ?>"
+                        data-rowkey="<?php echo esc_attr($row_key); ?>"
+                        style="<?php echo $kind !== 'quota' ? 'background:#fcf9e8;' : ''; ?>">
+                        <td><input type="checkbox" class="qrk-todo-check" value="<?php echo esc_attr($row_id_attr); ?>"></td>
+                        <td>
+                            <?php if ($kind === 'family'): ?>
+                                <span style="background:#e6f0fa;color:#135e96;padding:3px 10px;border-radius:12px;font-weight:700;font-size:11px;">📄 Dossier</span>
+                            <?php elseif ($kind === 'modification'): ?>
+                                <span style="background:#f0e6fa;color:#5c2f8a;padding:3px 10px;border-radius:12px;font-weight:700;font-size:11px;">✏️ Modification</span>
+                            <?php else: ?>
+                                <span style="background:#e6f7ee;color:#008a4b;padding:3px 10px;border-radius:12px;font-weight:700;font-size:11px;">🎟️ Quota</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="qrk-who">
+                            <strong><?php echo esc_html($who); ?></strong>
+                            <small style="color:#787c82;display:block;"><?php echo esc_html($who_email); ?></small>
+                        </td>
+                        <td class="qrk-detail" style="color:#50575e;font-size:12px;"><?php echo wp_kses_post($detail); ?></td>
+                        <td><?php echo esc_html($row_event); ?></td>
+                        <td style="color:#787c82;font-size:12px;"><?php echo esc_html(human_time_diff(strtotime($row_date))); ?></td>
+                        <td class="qrk-actions" style="white-space:nowrap;">
+                            <?php if ($kind === 'family'): ?>
+                                <form method="post" style="display:inline;">
+                                    <input type="hidden" name="qr_kermesse_families_nonce" value="<?php echo esc_attr($families_nonce); ?>">
+                                    <input type="hidden" name="validations_action" value="approve">
+                                    <input type="hidden" name="family_id" value="<?php echo (int) $d->id; ?>">
+                                    <button type="submit" class="button button-primary" style="font-size:12px;">✔ Valider</button>
+                                </form>
+                                <a href="<?php echo esc_url(admin_url('admin.php?page=qr-kermesse-families&edit_family=' . $d->id)); ?>" class="button" style="font-size:12px;">✏️ Corriger</a>
+                                <form method="post" style="display:inline;" onsubmit="return confirm('Rejeter ce dossier famille ?');">
+                                    <input type="hidden" name="qr_kermesse_families_nonce" value="<?php echo esc_attr($families_nonce); ?>">
+                                    <input type="hidden" name="validations_action" value="reject">
+                                    <input type="hidden" name="family_id" value="<?php echo (int) $d->id; ?>">
+                                    <button type="submit" class="button" style="font-size:12px;color:#b32d2e;border-color:#b32d2e;">✕ Rejeter</button>
+                                </form>
+                            <?php elseif ($kind === 'modification'): ?>
+                                <form method="post" style="display:inline;">
+                                    <input type="hidden" name="qr_kermesse_families_nonce" value="<?php echo esc_attr($families_nonce); ?>">
+                                    <input type="hidden" name="validations_action" value="apply_changes">
+                                    <input type="hidden" name="family_id" value="<?php echo (int) $d->id; ?>">
+                                    <button type="submit" class="button button-primary" style="font-size:12px;">✔ Appliquer</button>
+                                </form>
+                                <form method="post" style="display:inline;" onsubmit="return confirm('Rejeter la modification proposée par le parent ?');">
+                                    <input type="hidden" name="qr_kermesse_families_nonce" value="<?php echo esc_attr($families_nonce); ?>">
+                                    <input type="hidden" name="validations_action" value="reject_changes">
+                                    <input type="hidden" name="family_id" value="<?php echo (int) $d->id; ?>">
+                                    <button type="submit" class="button" style="font-size:12px;color:#b32d2e;border-color:#b32d2e;">✕ Rejeter</button>
+                                </form>
+                            <?php else: ?>
+                                <button type="button" class="button button-primary qrk-quota-btn" data-request="<?php echo (int) $d->id; ?>" data-do="approve" style="font-size:12px;">✔ Approuver</button>
+                                <button type="button" class="button qrk-quota-btn" data-request="<?php echo (int) $d->id; ?>" data-do="reject" style="font-size:12px;color:#b32d2e;border-color:#b32d2e;">✕ Rejeter</button>
+                            <?php endif; ?>
+                        </td>
+                        <td class="qrk-expand" style="cursor:pointer;color:#2271b1;font-weight:700;" data-target="exp-<?php echo esc_attr($row_key); ?>">›</td>
+                    </tr>
+                    <!-- Ligne de détail cachée -->
+                    <tr class="qrk-exp-row" id="exp-<?php echo esc_attr($row_key); ?>" style="display:none;">
+                        <td></td><td></td>
+                        <td colspan="6" style="background:#f6f9fc;padding:14px 18px;">
+                            <?php if ($kind === 'quota'): ?>
+                                <div style="font-weight:700;color:#008a4b;font-size:12px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;">Demande de quota</div>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;">
+                                    <div>Participant : <strong><?php echo esc_html($who); ?></strong> (<?php echo esc_html($who_email); ?>)</div>
+                                    <div>Quota : <strong><?php echo intval($d->current_quota); ?> → <?php echo intval($d->new_quota); ?></strong> (<?php echo $delta > 0 ? '+' : ''; echo $delta; ?>)</div>
+                                    <div style="grid-column:span 2;">Message du parent : <em><?php echo esc_html($d->message ?: '—'); ?></em></div>
+                                </div>
+                                <p style="margin-top:10px;color:#787c82;font-size:12px;">L'approubation met à jour le quota du participant et envoie l'email de confirmation (endpoint validé).</p>
+                            <?php else: ?>
+                                <div style="font-weight:700;color:#135e96;font-size:12px;text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;">
+                                    <?php echo $kind === 'family' ? 'Aperçu du dossier' : 'Modification proposée'; ?> — Famille <?php echo esc_html($d->adult1_last_name); ?><?php echo !empty($d->school) ? ' · ' . esc_html($d->school) : ''; ?>
+                                </div>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;">
+                                    <div>
+                                        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed #d5dbe1;padding:3px 0;"><span>Adulte 1</span><strong><?php echo esc_html($d->adult1_first_name . ' ' . $d->adult1_last_name); ?> · <?php echo esc_html($d->email); ?></strong></div>
+                                        <?php if (!empty($d->adult2_first_name)): ?>
+                                        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed #d5dbe1;padding:3px 0;"><span>Adulte 2</span><strong><?php echo esc_html($d->adult2_first_name . ' ' . $d->adult2_last_name); ?><?php echo !empty($d->adult2_email) ? ' · ' . esc_html($d->adult2_email) : ''; ?></strong></div>
+                                        <?php endif; ?>
+                                        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed #d5dbe1;padding:3px 0;"><span>Invités nommés</span><strong><?php echo count($guests) > 0 ? esc_html(implode(', ', array_map(function ($g) { return trim($g->first_name . ' ' . $g->last_name); }, $guests))) : '0'; ?></strong></div>
+                                    </div>
+                                    <div>
+                                        <?php foreach ($children as $c): ?>
+                                            <div style="display:flex;justify-content:space-between;border-bottom:1px dashed #d5dbe1;padding:3px 0;">
+                                                <span>Enfant</span>
+                                                <strong><?php echo esc_html($c->first_name . ' ' . $c->last_name . ($c->class_name ? ' — ' . $c->class_name : '')); ?></strong>
+                                            </div>
+                                        <?php endforeach; ?>
+                                        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed #d5dbe1;padding:3px 0;"><span>Total personnes</span><strong><?php echo intval(count($children) + count($guests) + 1 + (!empty($d->adult2_first_name) ? 1 : 0)); ?></strong></div>
+                                    </div>
+                                </div>
+                                <?php if ($kind === 'family' && !empty($d->pending_changes)): ?>
+                                    <div class="notice notice-warning inline" style="margin-top:10px;padding:8px 12px;">⚠️ Une modification du parent est en attente sur ce dossier — appliquez ou rejetez d'abord.</div>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+            <div style="padding:10px 14px;background:#f6f7f7;border-top:1px solid #dcdcde;color:#787c82;">
+                <span id="qrk-todo-count"><?php echo count($todo_rows); ?> élément(s) à traiter</span>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <script>
+        (function() {
+            const ajaxUrl = '<?php echo esc_url(admin_url('admin-ajax.php')); ?>';
+            const nonce = '<?php echo esc_js($quota_nonce); ?>';
+            const $ = jQuery;
+
+            function showNotice(message, isError) {
+                $('#qrk-validations-notices').html('<div class="notice ' + (isError ? 'notice-error' : 'notice-success') + ' is-dismissible"><p>' + message + '</p></div>');
+            }
+
+            // ----- Filtres -----
+            function applyFilters() {
+                const ev = $('#qrk-filter-event').val();
+                const ty = $('#qrk-filter-type').val();
+                const se = ($('#qrk-filter-search').val() || '').toLowerCase();
+                let visible = 0;
+                $('tr.qrk-todo-row').each(function() {
+                    const $r = $(this);
+                    const ok = (!ev || $r.data('event') == ev) && (!ty || $r.data('kind') === ty) && (!se || String($r.data('search')).indexOf(se) > -1);
+                    $r.toggle(ok);
+                    $('#exp-' + $r.data('rowkey')).toggle(ok && $r.hasClass('qrk-open'));
+                    if (ok) visible++;
+                });
+                $('#qrk-todo-count').text(visible + ' élément(s) à traiter (filtrés)');
+            }
+            $(document).on('change input', '#qrk-filter-event, #qrk-filter-type, #qrk-filter-search', applyFilters);
+
+            // ----- Dépliage -----
+            $('.qrk-expand').on('click', function() {
+                const $row = $(this).closest('tr.qrk-todo-row');
+                const target = $('#exp-' + $row.data('rowkey'));
+                target.toggle();
+                $row.toggleClass('qrk-open', target.is(':visible'));
+                $(this).text(target.is(':visible') ? '⌄' : '›');
+            });
+
+            // ----- Sélection + masse -----
+            function updateSelection() {
+                const n = $('.qrk-todo-check:checked').length;
+                $('#qrk-selection-info').text('Sélection : ' + n);
+            }
+            $('#qrk-todo-select-all').on('change', function() {
+                $('tr.qrk-todo-row:visible .qrk-todo-check').prop('checked', this.checked);
+                updateSelection();
+            });
+            $(document).on('change', '.qrk-todo-check', updateSelection);
+
+            function processQuotas(ids, action, onDone) {
+                let processed = 0, fails = 0, emailInfo = null;
+                if (ids.length === 0) { onDone(true); return; }
+                ids.forEach(function(id) {
+                    $.post(ajaxUrl, {
+                        action: 'qr_kermesse_approve_request',
+                        request_id: id,
+                        request_action: action,
+                        nonce: nonce
+                    }).done(function(response) {
+                        processed++;
+                        if (response && response.success) {
+                            emailInfo = { sent: !!(response.data && response.data.email_sent), error: (response.data && response.data.email_error) || '' };
+                            const $row = $('tr.qrk-todo-row[data-rowkey="q' + id + '"]');
+                            $row.css('opacity', .45).find('.qrk-actions').html('<em style="color:#787c82;">' + (action === 'approve' ? 'Approuvée' : 'Rejetée') + '</em>');
+                            $row.find('.qrk-todo-check').prop('checked', false).prop('disabled', true);
+                        } else {
+                            fails++;
+                            showNotice('Erreur pour la demande #' + id + ' : ' + (response && response.data ? (response.data.message || JSON.stringify(response.data)) : 'réponse invalide'), true);
+                        }
+                        if (processed === ids.length) { onDone(fails === 0, emailInfo); }
+                    }).fail(function() {
+                        processed++;
+                        fails++;
+                        if (processed === ids.length) { onDone(fails === 0, emailInfo); }
+                    });
+                });
+            }
+
+            $('#qrk-bulk-approve').on('click', function(e) {
+                const quotaIds = $('.qrk-todo-check:checked').filter(function() { return this.value.indexOf('quota:') === 0; }).map(function() { return this.value.substr(6); }).get();
+                const famMod = $('.qrk-todo-check:checked').filter(function() { return this.value.indexOf('quota:') !== 0; }).map(function() { return this.value; }).get();
+                $('#qrk-bulk-targets').val(famMod.join(','));
+                if (quotaIds.length === 0) {
+                    if (famMod.length === 0) { e.preventDefault(); return false; }
+                    return true; // POST classique fam/mod
+                }
+                e.preventDefault();
+                processQuotas(quotaIds, 'approve', function(ok, emailInfo) {
+                    let msg = quotaIds.length + ' demande(s) de quota approuvée(s).';
+                    if (emailInfo) {
+                        msg += emailInfo.sent ? ' Emails de confirmation envoyés ✓' : ' ⚠️ Email de confirmation NON envoyé : ' + (emailInfo.error || 'limite 1 email/minute — réessayez dans 1 minute.');
+                    }
+                    $('#qrk-quota-msg').val(msg);
+                    if (famMod.length > 0) { $('#qrk-todo-bulk-form')[0].submit(); }
+                    else { showNotice(msg, false); updateSelection(); }
+                });
+            });
+
+            // ----- Boutons quota unitaires (endpoint validé) -----
+            $('.qrk-quota-btn').on('click', function() {
+                const btn = $(this);
+                const id = btn.data('request');
+                const doAct = btn.data('do');
+                btn.prop('disabled', true);
+                processQuotas([id], doAct, function(ok, emailInfo) {
+                    btn.prop('disabled', false);
+                    if (ok) {
+                        let msg = 'Demande #' + id + ' ' + (doAct === 'approve' ? 'approuvée' : 'rejetée') + '.';
+                        if (doAct === 'approve' && emailInfo) {
+                            msg += emailInfo.sent ? ' Email de confirmation envoyé ✓' : ' ⚠️ Email NON envoyé : ' + (emailInfo.error || 'limite 1 email/minute — réessayez dans 1 minute.');
+                        }
+                        showNotice(msg, false);
+                        updateSelection();
+                    }
+                });
+            });
+        })();
+        </script>
+
+    <?php elseif ($valid_tab === 'families'): ?>
+        <?php ob_start(); $this->families_page(); echo ob_get_clean(); ?>
+
+    <?php elseif ($valid_tab === 'quotas'): ?>
+        <?php include QR_KERMESSE_PATH . 'templates/quota-requests.php'; ?>
+
+    <?php else: /* history */ ?>
+        <?php
+        // Filtre événement de l'historique
+        $h_event = intval($_GET['event_id'] ?? 0);
+        ?>
+        <form method="get" style="margin-bottom:12px;">
+            <input type="hidden" name="page" value="qr-kermesse-validations">
+            <input type="hidden" name="tab" value="history">
+            <select name="event_id" onchange="this.form.submit()" style="padding:5px 8px;">
+                <option value="0">Tous les événements</option>
+                <?php foreach ((array) $events_list as $evl): ?>
+                    <option value="<?php echo esc_attr($evl->id); ?>" <?php selected($h_event, $evl->id); ?>><?php echo esc_html($evl->name); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </form>
+
+        <div class="card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;margin-bottom:20px;">
+            <div style="padding:10px 14px;font-weight:700;background:#f6f7f7;border-bottom:1px solid #dcdcde;">📄 Dossiers famille traités</div>
+            <table class="widefat striped">
+                <thead><tr>
+                    <th>Famille</th><th>Email</th><th>Événement</th><th>Statut</th><th>Décision</th>
+                </tr></thead>
+                <tbody>
+                <?php if (empty($history_families)): ?>
+                    <tr><td colspan="5" style="text-align:center;color:#787c82;">Aucun dossier traité pour le moment.</td></tr>
+                <?php endif; ?>
+                <?php foreach ((array) $history_families as $hf): ?>
+                    <?php if ($h_event > 0 && intval($hf->event_id) !== $h_event) continue; ?>
+                    <tr>
+                        <td><strong>Famille <?php echo esc_html($hf->adult1_last_name); ?></strong></td>
+                        <td><?php echo esc_html($hf->email); ?></td>
+                        <td><?php echo esc_html($hf->event_name); ?></td>
+                        <td><?php echo qrk_validations_status_label($hf->status); ?></td>
+                        <td style="color:#787c82;font-size:12px;"><?php echo !empty($hf->decided_at) ? esc_html(human_time_diff(strtotime($hf->decided_at))) : '—'; ?> (<?php echo esc_html(human_time_diff(strtotime($hf->created_at))); ?>)</td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;">
+            <div style="padding:10px 14px;font-weight:700;background:#f6f7f7;border-bottom:1px solid #dcdcde;">🎟️ Demandes de quota traitées</div>
+            <table class="widefat striped">
+                <thead><tr>
+                    <th>Participant</th><th>Événement</th><th>Quota</th><th>Statut</th><th>Traité</th>
+                </tr></thead>
+                <tbody>
+                <?php if (empty($history_quotas)): ?>
+                    <tr><td colspan="5" style="text-align:center;color:#787c82;">Aucune demande traitée pour le moment.</td></tr>
+                <?php endif; ?>
+                <?php foreach ((array) $history_quotas as $hq): ?>
+                    <?php if ($h_event > 0 && intval($hq->event_id ?? 0) !== $h_event) continue; ?>
+                    <tr>
+                        <td><strong><?php echo esc_html($hq->participant_name); ?></strong></td>
+                        <td><?php echo esc_html($hq->event_name); ?></td>
+                        <td><?php echo intval($hq->current_quota); ?> → <?php echo intval($hq->new_quota); ?></td>
+                        <td><?php echo $hq->status === 'approved' ? '✅ Approuvée' : '❌ Rejetée'; ?></td>
+                        <td style="color:#787c82;font-size:12px;"><?php echo !empty($hq->processed_at) ? esc_html(human_time_diff(strtotime($hq->processed_at))) : '—'; ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>

@@ -235,6 +235,17 @@ class QR_Kermesse_Admin {
 
         add_submenu_page(
             'qr-kermesse-dashboard',
+            'Validations',
+            'Validations',
+            'manage_options',
+            'qr-kermesse-validations',
+            [$this, 'validations_page']
+        );
+        
+        // Anciennes pages conservées routables (deep-links) mais masquées du menu :
+        // Inscriptions à valider + Demandes de quota sont fusionnées dans « Validations »
+        add_submenu_page(
+            'qr-kermesse-dashboard',
             'Inscriptions à valider',
             'Inscriptions à valider',
             'manage_options',
@@ -250,6 +261,12 @@ class QR_Kermesse_Admin {
             'qr-kermesse-quota-requests',
             [$this, 'quota_requests_page']
         );
+        
+        // Les deux anciennes pages restent routables (deep-links) mais masquées du menu
+        // (masquage CSS : remove_submenu_page rendrait la page inaccessible)
+        add_action('admin_head', function () {
+            echo '<style>#adminmenu a[href$="page=qr-kermesse-families"], #adminmenu a[href$="page=qr-kermesse-quota-requests"] { display:none; }</style>';
+        });
         
         add_submenu_page(
             'qr-kermesse-dashboard',
@@ -702,7 +719,7 @@ class QR_Kermesse_Admin {
         }
         
         $dashboard_url = admin_url('admin.php?page=qr-kermesse-dashboard');
-        $families_url = admin_url('admin.php?page=qr-kermesse-families');
+        $families_url = admin_url('admin.php?page=qr-kermesse-validations&tab=families');
         $participants_url = admin_url('admin.php?page=qr-kermesse-participants');
         $codes_url = admin_url('admin.php?page=qr-kermesse-codes');
         $event_link = $event ? '&event_id=' . intval($event->id) : '';
@@ -1656,6 +1673,176 @@ class QR_Kermesse_Admin {
         } else {
             echo '<div class="wrap"><h1>Demandes de quota</h1><p>Template de demandes non trouvé.</p></div>';
         }
+    }
+    
+    /**
+     * Page unifiée « Validations » : dossiers famille en attente + modifications
+     * proposées + demandes de quota dans une seule file, avec onglets.
+     * Les actions réutilisent les méthodes existantes (approve_family,
+     * apply_family_changes, reject_family_changes, …) ; les quotas passent par
+     * l'endpoint AJAX validé qr_kermesse_approve_request (aucune réécriture).
+     */
+    public function validations_page() {
+        if (!current_user_can('manage_options')) {
+            wp_die('Permissions insuffisantes');
+        }
+        
+        $database = QR_Kermesse_Database::get_instance();
+        $database->update_database_structure();
+        
+        $messages = [];
+        $errors = [];
+        
+        // ----- Dispatcher POST : dossiers + modifications (mêmes méthodes que la page dossiers) -----
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            if (!wp_verify_nonce($_POST['qr_kermesse_families_nonce'] ?? '', 'qr_kermesse_families')) {
+                $errors[] = 'Erreur de sécurité (nonce invalide).';
+            } else {
+                $action = sanitize_key($_POST['validations_action'] ?? '');
+                
+                // Sélection en masse : valeurs "family:ID" / "modification:ID" (les quotas sont traités en AJAX côté JS)
+                $quota_msg = sanitize_text_field($_POST['quota_msg'] ?? '');
+                if ($quota_msg !== '') {
+                    $messages[] = $quota_msg;
+                }
+                if ($action === 'bulk_approve') {
+                    $targets = array_map('trim', explode(',', sanitize_text_field($_POST['bulk_targets'] ?? '')));
+                    $done = 0;
+                    $fail = [];
+                    foreach ($targets as $target) {
+                        if (strpos($target, 'family:') === 0) {
+                            $result = $this->approve_family(intval(substr($target, 7)));
+                        } elseif (strpos($target, 'modification:') === 0) {
+                            $result = $this->apply_family_changes(intval(substr($target, 13)));
+                        } else {
+                            continue;
+                        }
+                        if (is_wp_error($result)) {
+                            $fail[] = $result->get_error_message();
+                        } else {
+                            $done++;
+                        }
+                    }
+                    if ($done > 0) {
+                        $messages[] = $done . ' élément(s) approuvé(s) / appliqué(s).';
+                    }
+                    foreach ($fail as $f) {
+                        $errors[] = $f;
+                    }
+                } else {
+                    // Actions unitaires : family_id est le dossier cible
+                    $family_id = intval($_POST['family_id'] ?? 0);
+                    $note = sanitize_textarea_field($_POST['admin_note'] ?? '');
+                    
+                    if ($action === 'approve') {
+                        $result = $this->approve_family($family_id);
+                        if (is_wp_error($result)) {
+                            $errors[] = $result->get_error_message();
+                        } else {
+                            $messages[] = 'Dossier famille validé. Le participant famille a été créé et le QR code envoyé par email.';
+                        }
+                    } elseif ($action === 'reject') {
+                        $result = $this->reject_family($family_id, $note);
+                        if (is_wp_error($result)) {
+                            $errors[] = $result->get_error_message();
+                        } else {
+                            $messages[] = 'Dossier famille rejeté.';
+                        }
+                    } elseif ($action === 'apply_changes') {
+                        $result = $this->apply_family_changes($family_id);
+                        if (is_wp_error($result)) {
+                            $errors[] = $result->get_error_message();
+                        } else {
+                            $messages[] = 'Modification du parent appliquée au dossier.';
+                        }
+                    } elseif ($action === 'reject_changes') {
+                        $result = $this->reject_family_changes($family_id, $note);
+                        if (is_wp_error($result)) {
+                            $errors[] = $result->get_error_message();
+                        } else {
+                            $messages[] = 'Modification du parent rejetée.';
+                        }
+                    }
+                }
+            }
+        }
+        
+        // ----- Onglet actif -----
+        $valid_tab = in_array($_GET['tab'] ?? '', ['todo', 'families', 'quotas', 'history'], true) ? $_GET['tab'] : 'todo';
+        
+        // ----- Données de la file unifiée -----
+        $todo_rows = [];
+        
+        // Dossiers famille en attente
+        $pending_families = $database->get_results(
+            "SELECT f.*, e.name AS event_name FROM {$database->get_table_name('families')} f
+             JOIN {$database->get_table_name('events')} e ON f.event_id = e.id
+             WHERE f.status = 'pending'
+             ORDER BY f.created_at DESC LIMIT 100"
+        );
+        foreach ((array) $pending_families as $f) {
+            $todo_rows[] = ['kind' => 'family', 'data' => $f, 'sort_date' => $f->created_at];
+        }
+        
+        // Modifications proposées sur dossiers approuvés
+        $pending_modifications = $database->get_results(
+            "SELECT f.*, e.name AS event_name FROM {$database->get_table_name('families')} f
+             JOIN {$database->get_table_name('events')} e ON f.event_id = e.id
+             WHERE f.pending_changes IS NOT NULL AND f.pending_changes != ''
+             ORDER BY COALESCE(f.pending_changes_at, f.updated_at) DESC LIMIT 100"
+        );
+        foreach ((array) $pending_modifications as $f) {
+            $todo_rows[] = ['kind' => 'modification', 'data' => $f, 'sort_date' => ($f->pending_changes_at ?? $f->updated_at)];
+        }
+        
+        // Demandes de quota en attente
+        $pending_quotas = $database->get_results(
+            "SELECT pr.*, p.name AS participant_name, p.first_name, p.email AS participant_email,
+                    p.guest_quota AS current_quota, e.name AS event_name, p.event_id
+             FROM {$database->get_table_name('participant_requests')} pr
+             JOIN {$database->get_table_name('participants')} p ON pr.participant_id = p.id
+             JOIN {$database->get_table_name('events')} e ON p.event_id = e.id
+             WHERE pr.status = 'pending'
+             ORDER BY pr.created_at DESC LIMIT 100"
+        );
+        foreach ((array) $pending_quotas as $q) {
+            $todo_rows[] = ['kind' => 'quota', 'data' => $q, 'sort_date' => $q->created_at];
+        }
+        
+        // Tri global par date décroissante
+        usort($todo_rows, function ($a, $b) {
+            return strcmp($b['sort_date'] ?? '', $a['sort_date'] ?? '');
+        });
+        
+        $counts = [
+            'family' => count(array_filter($todo_rows, fn($r) => $r['kind'] === 'family')),
+            'modification' => count(array_filter($todo_rows, fn($r) => $r['kind'] === 'modification')),
+            'quota' => count(array_filter($todo_rows, fn($r) => $r['kind'] === 'quota')),
+        ];
+        
+        // ----- Historique (lecture seule) -----
+        $history_families = $database->get_results(
+            "SELECT f.*, e.name AS event_name FROM {$database->get_table_name('families')} f
+             JOIN {$database->get_table_name('events')} e ON f.event_id = e.id
+             WHERE f.status != 'pending'
+             ORDER BY COALESCE(f.decided_at, f.updated_at) DESC LIMIT 200"
+        );
+        $history_quotas = $database->get_results(
+            "SELECT pr.*, p.name AS participant_name, p.first_name, p.email AS participant_email,
+                    p.guest_quota AS current_quota, e.name AS event_name
+             FROM {$database->get_table_name('participant_requests')} pr
+             JOIN {$database->get_table_name('participants')} p ON pr.participant_id = p.id
+             JOIN {$database->get_table_name('events')} e ON p.event_id = e.id
+             WHERE pr.status != 'pending'
+             ORDER BY pr.processed_at DESC LIMIT 200"
+        );
+        
+        // Liste des événements pour le filtre
+        $events_list = $database->get_results(
+            "SELECT id, name, status FROM {$database->get_table_name('events')} ORDER BY id DESC LIMIT 100"
+        );
+        
+        include QR_KERMESSE_PATH . 'templates/validations.php';
     }
 
     /**

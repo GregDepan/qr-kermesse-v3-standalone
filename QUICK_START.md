@@ -1,112 +1,66 @@
-# 🚀 Guide de Démarrage Rapide - QR Kermesse V3
+# 🚀 Guide de Démarrage Rapide — QR Kermesse V3
 
-## Installation Rapide
+## Installation
 
-### 1. Téléchargement
-```bash
-git clone https://github.com/GregDepan/qr-kermesse-v3-standalone.git
-cd qr-kermesse-v3-standalone
-```
+1. Téléchargez le zip de la dernière [release](https://github.com/GregDepan/qr-kermesse-v3-standalone/releases)
+2. WordPress → **Extensions → Ajouter → Téléverser une extension**
+3. Activez **QR Kermesse V3 Standalone**
+4. Le menu **QR Kermesse** apparaît dans la barre d'administration
 
-### 2. Installation des dépendances
-```bash
-# Dépendances PHP
-composer install
+> Les tables de base de données sont créées/migrées automatiquement à l'activation.
 
-# Dépendances JavaScript (optionnel)
-npm install
-```
+## Configuration initiale
 
-### 3. Installation WordPress
-1. Copiez le dossier dans `/wp-content/plugins/`
-2. Activez le plugin dans l'administration WordPress
-3. Configurez dans **QR Kermesse** → **Réglages**
+### 1. Créer l'événement
+**QR Kermesse → Événements → Ajouter**
+- Nom, dates, lieu
+- **Auto-inscription des parents** : cochez pour permettre l'inscription par code d'invitation ; choisissez le type de formulaire (dossier famille ou enfant simple)
+- **Reprise des participants** : pour un événement ultérieur, sélectionnez l'événement précédent — les inscrits et dossiers famille sont copiés avec de nouveaux QR codes, et l'inscription reste ouverte
 
-## Configuration Initiale
+### 2. Distribuer les codes
+**QR Kermesse → Codes d'inscription**
+- Choisissez l'événement, générez 1 à 50 codes avec un libellé de groupe scolaire, un nombre d'usages max et une expiration
+- Copiez le **lien d'invitation** complet (bouton 📋) et distribuez-le aux familles
 
-### 1. Première utilisation
-1. **Administration** → **QR Kermesse** → **Réglages**
-2. Configurez les paramètres de base
-3. Créez votre premier événement
+### 3. Configurer les emails
+**QR Kermesse → Config emails**
+- Le nom d'expéditeur par défaut est le titre du site ; un SMTP optionnel peut être configuré
+- Les templates (bienvenue, validation, quota…) sont éditables par événement depuis **Paramètres**
 
-### 2. Permissions
-- **Administrateur** : Toutes les fonctionnalités
-- **Éditeur** : Gestion des événements et participants
-- **Auteur** : Consultation des données
+## Le quotidien : la page « Validations »
 
-### 3. Scanner QR
-- Accédez à **QR Kermesse** → **Scanner**
-- Autorisez l'accès à la caméra
-- Commencez à scanner !
+**QR Kermesse → Validations** centralise tout ce qui attend une décision :
 
-## Fonctionnalités Principales
+| Onglet | Contenu |
+|---|---|
+| 📥 **À valider** | La file unifiée : dossiers famille en attente + modifications proposées par les parents + demandes de quota, du plus récent au plus ancien |
+| Dossiers famille | La liste complète des dossiers (tous statuts) avec actions en masse, édition (✏️ Corriger) et diff des propositions |
+| Quotas | La page complète des demandes de quota (filtres, modales, actions en masse) |
+| 🗂️ Historique | Toutes les décisions passées (dossiers et quotas) |
 
-### 🎪 Gestion d'Événements
-- Création d'événements multiples
-- Configuration des quotas
-- Gestion des places disponibles
+Dans l'onglet « À valider » :
+- **Chevron ›** : déplie le détail (adultes, enfants avec classes, invités, total)
+- **✔ Valider / ✔ Appliquer / ✔ Approuver** : la décision en un clic (QR code envoyé par email aux 2 adultes du dossier)
+- **✏️ Corriger** : ouvre l'édition admin du dossier (ajouter un enfant oublié, corriger un email)
+- **Sélection multiple** : cochez plusieurs lignes de types différents et approuvez tout en un clic
 
-### 👥 Participants
-- Inscription manuelle ou import CSV
-- Génération automatique de QR codes
-- Suivi en temps réel
+## Participants & QR codes
 
-### 📱 Scanner
-- Scanner web intégré
-- Validation instantanée
-- Historique des scans
+- **Participants** : liste filtrable par événement, colonnes source (Admin / Self / Famille), école, classe
+- Chaque participant a un **QR code unique** et un **lien de modification** valable 1 an (envoyé par email ; renvoi possible depuis la fiche)
+- Les parents modifient leur dossier ou demandent un quota via ce lien — la demande arrive dans « Validations »
 
-### 📊 Rapports
-- Statistiques en temps réel
-- Export des données
-- Rapports personnalisés
+## Le jour J : le scanner
 
-## Développement
+**QR Kermesse → Scanner** (ou utilisateurs dédiés : **Utilisateurs Scanner**)
+- Autorisez la caméra, scannez : validation instantanée et historique des entrées
 
-### Structure du code
-```
-qr-kermesse-v3-standalone/
-├── includes/          # Classes PHP principales
-├── assets/           # CSS, JS, images
-├── templates/        # Templates de vues
-└── languages/        # Traductions
-```
+## Permissions
 
-### Commandes utiles
-```bash
-# Tests de code
-composer run cs
-
-# Correction automatique
-composer run cbf
-
-# Tests unitaires
-composer run test
-
-# Build assets
-npm run build
-```
+- **Administrateur** : toutes les fonctionnalités
+- Les pages « Utilisateurs Scanner » créent des comptes scanner limités
 
 ## Support
 
-### 🐛 Problèmes ?
-1. Vérifiez les [Issues GitHub](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues)
-2. Consultez la [documentation complète](README.md)
-3. Créez une nouvelle issue si nécessaire
-
-### 💡 Besoin d'aide ?
-- **Documentation** : [README.md](README.md)
-- **Contribution** : [CONTRIBUTING.md](CONTRIBUTING.md)
-- **Changelog** : [CHANGELOG.md](CHANGELOG.md)
-
-## Liens Rapides
-
-- 📖 [Documentation complète](README.md)
-- 🔧 [Guide de contribution](CONTRIBUTING.md)
-- 📝 [Historique des versions](CHANGELOG.md)
-- 🐛 [Signaler un bug](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues/new?template=bug_report.md)
-- ✨ [Demander une fonctionnalité](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues/new?template=feature_request.md)
-
----
-
-**Prêt à commencer ?** Suivez ces étapes et vous serez opérationnel en quelques minutes ! 🎉
+- 🐛 [Signaler un bug](https://github.com/GregDepan/qr-kermesse-v3-standalone/issues)
+- 📖 [README complet](README.md) · 📝 [CHANGELOG](CHANGELOG.md) · 🤝 [CONTRIBUTING](CONTRIBUTING.md)

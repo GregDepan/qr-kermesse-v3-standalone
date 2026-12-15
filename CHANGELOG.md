@@ -2,25 +2,44 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.41] - 2026-12-15
+
+### Ajouté
+- **Page unifiée « Validations »** : dossiers famille en attente, modifications proposées par les parents et demandes de quota réunis dans une seule file avec onglets (À valider · Dossiers · Quotas · Historique)
+- Actions en masse multi-types dans la file unifiée (dossiers + modifications via POST, quotas via l'endpoint AJAX validé `qr_kermesse_approve_request`)
+- Filtres événement / type / recherche dans la file unifiée, aperçu dépliable des dossiers et diff avant/après des modifications
+- Historique lisible des dossiers traités et des quotas traités
+- Menu : entrée unique « Validations » ; les anciennes pages restent routables (deep-links) mais masquées
+
+## [3.0.40] - 2026-12-15
+
+### Modifié
+- Refonte complète du formulaire d'événement : 6 sections correctement imbriquées, JavaScript consolidé
+- Suppression du champ « Nombre maximum de participants » (jamais enregistré en base)
+- La règle « 30 jours max » ne s'applique plus en édition d'un événement déjà plus long
+
+## [3.0.39] - 2026-12-15
+
+### Ajouté
+- **Reprise des participants** d'un événement précédent à la création d'un événement : inscrits + dossiers famille (enfants, invités) copiés, nouveaux QR codes et liens de modification (1 an), emails marqués à renvoyer, inscription du nouvel événement ouverte
+
+## [3.0.38] - 2026-12-15
+
+### Ajouté
+- Édition admin des dossiers famille (bouton ✏️ Modifier) : adultes, email titulaire, ajout/retrait d'enfants ; synchronisation automatique du participant famille (nom, email, quota) si le dossier est approuvé
+- Garde-fous : proposition parentale en attente à traiter d'abord, email unique par événement
+
+## [3.0.37] - 2026-12-14
+
+### Ajouté
+- Envoi du mail de bienvenue avec QR aux deux adresses adultes d'un dossier famille (si distinctes)
+- Page « Config emails » : nom d'expéditeur par défaut = titre du site ; corrections de structure du formulaire
+
 ## [3.0.0] - 2025-06-19
 
 ### Ajouté
 - Refonte complète du plugin en version standalone
-- Interface d'administration moderne
-- Scanner QR intégré dans le navigateur
-- Système de gestion des événements
-- Gestion complète des participants
-- Génération automatique de QR codes
-- Système de statistiques en temps réel
-- Support multilingue complet
-- API REST pour les interactions externes
-- Système de cache optimisé
-
-### Modifié
-- Architecture complètement repensée
-- Interface utilisateur améliorée
-- Performance optimisée
-- Sécurité renforcée
+- Interface d'administration moderne, scanner QR intégré, gestion des événements et participants, QR codes automatiques, statistiques temps réel, support multilingue, API REST
 
 ### Sécurité
 - Validation et sanitisation de tous les inputs
@@ -31,3 +50,4 @@ Toutes les modifications notables de ce projet seront documentées dans ce fichi
 
 Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/),
 et ce projet adhère au [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
