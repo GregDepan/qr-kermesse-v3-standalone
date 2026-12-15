@@ -231,7 +231,8 @@ final class QR_Kermesse_Plugin {
             'CSV_Import',
             'Public',
             'Scanner',
-            'API'
+            'API',
+            'V4'
         ];
         
         foreach ($feature_classes as $class) {
@@ -313,6 +314,10 @@ final class QR_Kermesse_Plugin {
         if (is_admin()) {
             if (class_exists('QR_Kermesse_Admin')) {
                 $this->admin = QR_Kermesse_Admin::get_instance();
+            }
+            // V4 — surcouche d'administration simplifiée (activée par l'option qrk_v4_enabled)
+            if (class_exists('QR_Kermesse_V4')) {
+                QR_Kermesse_V4::init();
             }
         }
         
