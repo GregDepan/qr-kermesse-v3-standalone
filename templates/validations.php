@@ -44,7 +44,7 @@ if (!function_exists('qrk_validations_status_label')) {
     }
 }
 ?>
-<div class="wrap qr-kermesse-admin">
+<div class="wrap qr-kermesse-admin qrk-page">
     <div class="qr-kermesse-page-header">
         <div class="qr-kermesse-page-title">
             <h1><span class="dashicons dashicons-yes-alt"></span> Validations</h1>
@@ -61,13 +61,47 @@ if (!function_exists('qrk_validations_status_label')) {
     <div id="qrk-validations-notices"></div>
 
     <style>
-    /* Unification visuelle des onglets embarqués (dossiers + quotas) */
-    .qrk-embed-section { background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; padding: 14px 16px; margin: 0 0 16px; }
-    .qrk-embed-section .qrk-embed-title { font-weight: 700; font-size: 12px; color: #135e96; text-transform: uppercase; letter-spacing: .4px; margin: 0 0 10px; }
-    #qrk-validations-content .qr-kermesse-card { border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.04); margin-bottom: 16px; }
-    #qrk-validations-content table.widefat { border: none; box-shadow: none; }
+    /* Validations : pleine largeur + présentation unifiée entre onglets */
+    .qr-kermesse-admin.qrk-page { max-width: 100% !important; }
+
+    /* Cartes unifiées (.qrk-card : PAS « .card », collision avec WP forms.min.css max-width:520px) */
+    .qrk-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+    #qrk-validations-content .qr-kermesse-card {
+        background: #fff; border: 1px solid #c3c4c7; border-radius: 8px;
+        padding: 0; box-shadow: 0 1px 2px rgba(0,0,0,.04); overflow: hidden; margin-bottom: 16px;
+    }
+    #qrk-validations-content .qr-kermesse-card-header {
+        border-bottom: 1px solid #dcdcde; background: #f6f7f7; padding: 10px 14px; margin: 0;
+    }
+    #qrk-validations-content .qr-filters { padding: 12px 14px; margin: 0; }
+
+    /* Statistiques (onglet quotas) harmonisées */
+    #qrk-validations-content .qr-kermesse-stats-row {
+        display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 16px;
+    }
+    #qrk-validations-content .qr-kermesse-stat-card {
+        background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; padding: 12px 16px; margin: 0; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    }
+
+    /* Tables : mêmes en-têtes, mêmes cellules partout */
+    #qrk-validations-content table { width: 100% !important; border: none; box-shadow: none; }
+    #qrk-validations-content table.widefat thead th,
+    #qrk-validations-content table.widefat tfoot th {
+        background: #f6f7f7; border-bottom: 1px solid #dcdcde;
+        font-size: 12px; color: #50575e; padding: 10px 12px; text-align: left; font-weight: 600;
+    }
+    #qrk-validations-content table.widefat td { padding: 9px 12px; font-size: 13px; }
+    #qrk-validations-content table.widefat.striped > tbody > :nth-child(odd) { background: #f9fafb; }
     #qrk-validations-content .wp-list-table { border: none; }
-    #qrk-validations-content h1, #qrk-validations-content h2.page-title { display: none; }
+
+    /* Badges de statut (dossiers) : même forme de pastille que la file unifiée */
+    #qrk-validations-content td span[style*="background:#fff3cd"],
+    #qrk-validations-content td span[style*="background:#d4edda"],
+    #qrk-validations-content td span[style*="background:#f8d7da"],
+    #qrk-validations-content td span[style*="background:#cfe2ff"] {
+        border-radius: 12px; font-size: 11px; font-weight: 700; padding: 2px 9px; display: inline-block;
+    }
+
     #qrk-validations-content .notice { margin: 0 0 14px; }
     </style>
 
@@ -95,6 +129,7 @@ if (!function_exists('qrk_validations_status_label')) {
         </a>
     </nav>
 
+    <div id="qrk-validations-content">
     <?php if ($valid_tab === 'todo'): ?>
 
         <?php if (empty($todo_rows)): ?>
@@ -129,7 +164,7 @@ if (!function_exists('qrk_validations_status_label')) {
             </div>
         </form>
 
-        <div class="card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;overflow:hidden;">
+        <div class="qrk-card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;overflow:hidden;">
             <table class="widefat" id="qrk-todo-table">
                 <thead><tr>
                     <th style="width:2em;"><input type="checkbox" id="qrk-todo-select-all" title="Tout cocher"></th>
@@ -430,16 +465,12 @@ if (!function_exists('qrk_validations_status_label')) {
         </script>
 
     <?php elseif ($valid_tab === 'families'): ?>
-        <div id="qrk-validations-content">
-            <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#135e96;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Dossiers famille — liste complète, validation, correction et actions en masse</p>
+        <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#135e96;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Dossiers famille — liste complète, validation, correction et actions en masse</p>
             <?php ob_start(); $this->families_page(); echo ob_get_clean(); ?>
-        </div>
 
     <?php elseif ($valid_tab === 'quotas'): ?>
-        <div id="qrk-validations-content">
-            <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#008a4b;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Demandes de quota — vue détaillée complète</p>
+        <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#008a4b;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Demandes de quota — vue détaillée complète</p>
             <?php include QR_KERMESSE_PATH . 'templates/quota-requests.php'; ?>
-        </div>
 
     <?php else: /* history */ ?>
         <?php
@@ -457,7 +488,7 @@ if (!function_exists('qrk_validations_status_label')) {
             </select>
         </form>
 
-        <div class="card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;margin-bottom:20px;">
+        <div class="qrk-card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;margin-bottom:20px;">
             <div style="padding:10px 14px;font-weight:700;background:#f6f7f7;border-bottom:1px solid #dcdcde;">📄 Dossiers famille traités</div>
             <table class="widefat striped">
                 <thead><tr>
@@ -481,7 +512,7 @@ if (!function_exists('qrk_validations_status_label')) {
             </table>
         </div>
 
-        <div class="card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;">
+        <div class="qrk-card" style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;">
             <div style="padding:10px 14px;font-weight:700;background:#f6f7f7;border-bottom:1px solid #dcdcde;">🎟️ Demandes de quota traitées</div>
             <table class="widefat striped">
                 <thead><tr>
@@ -505,4 +536,5 @@ if (!function_exists('qrk_validations_status_label')) {
             </table>
         </div>
     <?php endif; ?>
+    </div>
 </div>

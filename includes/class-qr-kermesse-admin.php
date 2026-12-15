@@ -719,7 +719,7 @@ class QR_Kermesse_Admin {
         }
         
         $dashboard_url = admin_url('admin.php?page=qr-kermesse-dashboard');
-        $families_url = admin_url('admin.php?page=qr-kermesse-validations&tab=families');
+        $families_url = admin_url('admin.php?page=qr-kermesse-validations&tab=families&embed=validations');
         $participants_url = admin_url('admin.php?page=qr-kermesse-participants');
         $codes_url = admin_url('admin.php?page=qr-kermesse-codes');
         $event_link = $event ? '&event_id=' . intval($event->id) : '';
@@ -3662,8 +3662,10 @@ class QR_Kermesse_Admin {
             }
         }
         
-        // Mode embarqué dans la page Validations (onglet Dossiers) : rester dans les onglets
-        $embed_validations = (($_GET['embed'] ?? '') === 'validations');
+        // Mode embarqué dans la page Validations (onglet Dossiers) : rester dans les onglets.
+        // Détecté par la PAGE courante (et non un paramètre) : fonctionne même si l'URL
+        // arrive sans le paramètre embed (tableau de bord, ancien signet).
+        $embed_validations = (($_GET['page'] ?? '') === 'qr-kermesse-validations') || (($_GET['embed'] ?? '') === 'validations');
         $self_page_name = $embed_validations ? 'qr-kermesse-validations' : 'qr-kermesse-families';
         $self_url = admin_url('admin.php?page=' . $self_page_name . ($embed_validations ? '&tab=families&embed=validations' : ''));
         $edit_family = null;

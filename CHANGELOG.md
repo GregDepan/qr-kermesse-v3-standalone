@@ -2,6 +2,19 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.43] - 2026-12-15
+
+### Corrigé / Modifié
+- Page « Validations » en **pleine largeur** : la classe « .card » entrait en collision avec le CSS natif de WordPress (max-width 520px) → renommée
+- **Présentation unifiée entre onglets** : cartes blanches arrondies, en-têtes de tableaux gris clair, badges de statut pastille, stats harmonisées — file « À valider », Dossiers et Quotas partagent le même style
+- Le filtre d'événement de l'onglet Dossiers reste dans la vue à onglets **même si l'URL arrive sans le paramètre d'intégration** (tableau de bord, ancien signet)
+
+## [3.0.42] - 2026-12-15
+
+### Corrigé
+- Le filtre d'événement et les actions de l'onglet Dossiers ne sortent plus de la vue à onglets
+- En-têtes internes en double masqués dans les onglets Dossiers et Quotas
+
 ## [3.0.41] - 2026-12-15
 
 ### Ajouté

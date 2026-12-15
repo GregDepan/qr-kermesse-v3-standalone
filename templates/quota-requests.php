@@ -70,7 +70,7 @@ if (isset($this) && $this->database) {
     }
 }
 
-if (($_GET['embed'] ?? '') !== 'validations') {
+if ((($_GET['page'] ?? '') === 'qr-kermesse-validations' || ($_GET['embed'] ?? '') === 'validations')) {
     qr_kermesse_admin_header('Demandes de quota d\'invités', 'dashicons-groups', [
         ['url' => admin_url('admin.php?page=qr-kermesse-events'), 'text' => '← Retour aux événements'],
         ['url' => admin_url('admin.php?page=qr-kermesse-emails'), 'text' => '📧 Configurer les templates d\'emails']
@@ -85,7 +85,7 @@ if (($_GET['embed'] ?? '') !== 'validations') {
     Si aucun template personnalisé n'est défini, un message par défaut sera envoyé.</p>
 </div>
 
-<?php if (($_GET['embed'] ?? '') !== 'validations') : ?>
+<?php if ((($_GET['page'] ?? '') === 'qr-kermesse-validations' || ($_GET['embed'] ?? '') === 'validations')) : ?>
 <!-- ⚠️ AVERTISSEMENT DÉVELOPPEUR ⚠️ -->
 <div class="notice notice-warning" style="border-left: 4px solid #ffb900;">
     <p><strong>🔒 Code validé et intégré</strong> - Les fonctions AJAX et templates d'emails sont fonctionnels. 
