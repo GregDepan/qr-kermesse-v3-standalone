@@ -31,6 +31,62 @@ class QR_Kermesse_V4 {
         add_action('admin_menu', [$self, 'menu'], 20);
         add_action('admin_init', [$self, 'maybe_handle_wizard']);
         add_action('admin_head', [$self, 'mask_legacy_menu']);
+        add_action('admin_init', [$self, 'handle_interface_toggle']);
+        add_action('admin_notices', [$self, 'interface_toggle_notice']);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Bascule d'interface (un bouton, pas de manipulation de base)        */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Traite le lien « Activer / Revenir » : ?qrk_v4_toggle=on|off&_wpnonce=…
+     * Un seul point d'entrée, cap manage_options + nonce.
+     */
+    public function handle_interface_toggle() {
+        if (!isset($_GET['qrk_v4_toggle'])) {
+            return;
+        }
+        if (!current_user_can('manage_options')) {
+            wp_die('Permissions insuffisantes.');
+        }
+        check_admin_referer('qrk_v4_toggle');
+
+        $on = ($_GET['qrk_v4_toggle'] === 'on');
+        update_option('qrk_v4_enabled', $on ? '1' : '0');
+
+        $target = $on ? 'qr-kermesse-v4-home' : 'qr-kermesse-dashboard';
+        wp_safe_redirect(admin_url('admin.php?page=' . $target));
+        exit;
+    }
+
+    /**
+     * Notice : quand la V4 est désactivée, proposer le bouton d'activation sur
+     * les pages QR Kermesse ; quand elle est active, proposer discrètement le
+     * retour à l'ancienne interface (lien discret sous le titre du tableau de bord).
+     */
+    public function interface_toggle_notice() {
+        $screen = get_current_screen();
+        if (!$screen || strpos($screen->id, 'qr-kermesse') === false && $screen->id !== 'dashboard') {
+            return;
+        }
+
+        if (self::enabled()) {
+            // Lien discret sur le tableau de bord V4 uniquement
+            if ($screen->id !== 'toplevel_page_qr-kermesse-v4-home') {
+                return;
+            }
+            $url = wp_nonce_url(admin_url('admin.php?qrk_v4_toggle=off'), 'qrk_v4_toggle');
+            echo '<div style="margin:8px 0 0;font-size:12px;color:#646970;">'
+                . '<a href="' . esc_url($url) . '">Revenir à l\'ancienne interface</a></div>';
+            return;
+        }
+
+        $url = wp_nonce_url(admin_url('admin.php?qrk_v4_toggle=on'), 'qrk_v4_toggle');
+        echo '<div class="notice notice-info"><p>'
+            . 'Nouvelle interface <strong>Kermesse</strong> disponible : menu simplifié, assistant de création, dossiers unifiés. '
+            . '<a class="button button-primary" href="' . esc_url($url) . '" style="margin-left:8px;">Activer l\'interface Kermesse</a>'
+            . '</p></div>';
     }
 
     /* ------------------------------------------------------------------ */
