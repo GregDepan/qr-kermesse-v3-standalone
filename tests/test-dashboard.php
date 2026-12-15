@@ -101,6 +101,26 @@ function render_dashboard($get = [], $post = null) {
     return ['html' => ob_get_clean(), 'exception' => null];
 }
 
+function cleanup_test_data() {
+    // Supprime uniquement ce qui a été créé par la suite (noms préfixés « Kermesse Dashboard »)
+    global $wpdb;
+    $database = QR_Kermesse_Database::get_instance();
+    $rows = $wpdb->get_col($wpdb->prepare(
+        "SELECT id FROM {$database->get_table_name('events')} WHERE name LIKE %s", 'Kermesse Dashboard%'));
+    $ids = array_values(array_filter(array_map('intval', (array) $rows)));
+    if (!$ids) return 0;
+    $in = implode(',', $ids);
+    $wpdb->query("DELETE FROM {$database->get_table_name('registration_codes')} WHERE event_id IN ($in)");
+    $wpdb->query("DELETE FROM {$database->get_table_name('event_settings')} WHERE event_id IN ($in)");
+    $wpdb->query("DELETE FROM {$database->get_table_name('family_children')} WHERE family_id IN (SELECT id FROM {$database->get_table_name('families')} WHERE event_id IN ($in))");
+    $wpdb->query("DELETE FROM {$database->get_table_name('family_guests')} WHERE family_id IN (SELECT id FROM {$database->get_table_name('families')} WHERE event_id IN ($in))");
+    $wpdb->query("DELETE FROM {$database->get_table_name('families')} WHERE event_id IN ($in)");
+    $wpdb->query("DELETE FROM {$database->get_table_name('participant_requests')} WHERE participant_id IN (SELECT id FROM {$database->get_table_name('participants')} WHERE event_id IN ($in))");
+    $wpdb->query("DELETE FROM {$database->get_table_name('participants')} WHERE event_id IN ($in)");
+    $wpdb->query("DELETE FROM {$database->get_table_name('events')} WHERE id IN ($in)");
+    return count($ids);
+}
+
 function create_test_event($name, $status = 'active', $auto = 1) {
     global $database, $T;
     $database->insert('events', [
@@ -247,11 +267,19 @@ if ($scenario === 'ended' || $scenario === 'all') {
     $r = render_dashboard();
     $html = $r['html'];
     check($results, 'sélecteur présent avec 2 événements terminés uniquement', strpos($html, 'qrk-dashboard-event-select') !== false);
-    // Un seul événement actif parmi des terminés → auto-sélection quand même
+    // Un seul événement de TEST actif parmi des terminés → auto-sélection SI aucun autre
+    // événement réel actif n'existe en base (sinon le sélecteur est légitimement affiché).
     $ev3 = create_test_event('Kermesse Dashboard Seul Actif', 'active', 1);
+    $other_open = intval($wpdb->get_var(
+        "SELECT COUNT(*) FROM {$T} WHERE status IN ('draft','active') AND id != $ev3"));
     $r2 = render_dashboard();
-    check($results, 'auto-sélection ignore les terminés (1 seul ouvert)', strpos($r2['html'], 'Tableau de bord — Kermesse Dashboard Seul Actif') !== false
-        && strpos($r2['html'], 'qrk-dashboard-event-select') === false);
+    if ($other_open === 0) {
+        check($results, 'auto-sélection ignore les terminés (1 seul ouvert)', strpos($r2['html'], 'Tableau de bord — Kermesse Dashboard Seul Actif') !== false
+            && strpos($r2['html'], 'qrk-dashboard-event-select') === false);
+    } else {
+        check($results, 'auto-sélection : sélecteur affiché si plusieurs ouverts (données réelles présentes)', strpos($r2['html'], 'qrk-dashboard-event-select') !== false
+            && strpos($r2['html'], 'Kermesse Dashboard Seul Actif') !== false);
+    }
 }
 
 // ===== approve : approbation d'un dossier pending depuis le tableau de bord =====
@@ -360,6 +388,9 @@ if ($scenario === 'cards' || $scenario === 'all') {
     check($results, 'alerte auto-inscription désactivée présente', strpos($r2['html'], 'L\'auto-inscription est désactivée pour cet événement') !== false);
     check($results, 'lien vers les réglages de l\'événement', strpos($r2['html'], 'page=qr-kermesse-events') !== false);
 }
+
+// ===== Nettoyage des données de test =====
+echo "[cleanup] événements de test supprimés : " . cleanup_test_data() . "\n";
 
 // ===== Bilan =====
 $failed = 0;
