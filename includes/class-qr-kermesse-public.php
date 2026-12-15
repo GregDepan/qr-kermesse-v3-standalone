@@ -150,616 +150,326 @@ class QR_Kermesse_Public {
                     padding: 0;
                     box-sizing: border-box;
                 }
-                
                 body {
                     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-                    line-height: 1.6;
-                    color: #333;
-                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    line-height: 1.55;
+                    color: #1d2327;
+                    background: #f0f1f2;
                     min-height: 100vh;
-                    padding: 10px;
+                    padding: 14px;
                 }
-                
                 .scanner-container {
-                    max-width: 700px;
+                    max-width: 720px;
                     margin: 0 auto;
-                    background: white;
-                    border-radius: 15px;
-                    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+                    background: #fff;
+                    border-radius: 10px;
+                    box-shadow: 0 1px 3px rgba(0,0,0,.08);
                     overflow: hidden;
                 }
-                
                 .scanner-header {
-                    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-                    color: white;
-                    padding: 20px;
+                    background: #1d2327;
+                    color: #fff;
+                    padding: 18px 20px;
                     text-align: center;
                     position: relative;
                 }
-                
                 .scanner-header h1 {
-                    font-size: 1.8em;
-                    margin: 0 0 5px 0;
+                    font-size: 1.35em;
+                    margin: 0 0 3px 0;
                     font-weight: 600;
+                    letter-spacing: .2px;
                 }
-                
                 .scanner-header p {
                     margin: 0;
-                    opacity: 0.9;
-                    font-size: 1em;
+                    color: #b8bcc2;
+                    font-size: .92em;
                 }
-                
                 .user-info {
-                    background: rgba(255,255,255,0.1);
-                    padding: 10px 15px;
-                    border-radius: 8px;
-                    margin-top: 15px;
-                    font-size: 0.9em;
-                }
-                
-                .scanner-content {
-                    padding: 30px;
-                }
-                
-                .scan-section {
-                    text-align: center;
-                    margin-bottom: 30px;
-                }
-                
-                .scan-form {
-                    background: #f8f9fa;
-                    padding: 25px;
-                    border-radius: 15px;
-                    margin-bottom: 25px;
-                }
-                
-                .scan-input-group {
-                    margin-bottom: 20px;
-                    position: relative;
-                }
-                
-                .guests-selector {
-                    background: #e8f5e8;
-                    padding: 20px;
-                    border-radius: 12px;
-                    margin-bottom: 20px;
-                    border: 2px solid #28a745;
-                }
-                
-                .guests-selector h4 {
-                    margin: 0 0 15px 0;
-                    color: #155724;
-                    font-size: 1.1em;
-                }
-                
-                .guests-buttons {
-                    display: flex;
-                    flex-wrap: wrap;
-                    gap: 10px;
-                    justify-content: center;
-                }
-                
-                .guest-btn {
-                    width: 50px;
-                    height: 50px;
-                    border: 2px solid #28a745;
-                    background: white;
-                    color: #28a745;
-                    border-radius: 10px;
-                    font-size: 18px;
-                    font-weight: bold;
-                    cursor: pointer;
-                    transition: all 0.3s ease;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
-                
-                .guest-btn:hover {
-                    background: #28a745;
-                    color: white;
-                    transform: translateY(-2px);
-                }
-                
-                .guest-btn.active {
-                    background: #28a745;
-                    color: white;
-                    box-shadow: 0 0 0 3px rgba(40,167,69,0.3);
-                }
-                
-                .guest-custom {
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                    margin-top: 15px;
-                }
-                
-                .guest-custom input {
-                    width: 80px;
-                    padding: 8px;
-                    border: 2px solid #28a745;
+                    background: rgba(255,255,255,.08);
+                    padding: 8px 14px;
                     border-radius: 6px;
+                    margin-top: 12px;
+                    font-size: .88em;
+                    color: #dcdcde;
+                }
+                .logout-btn {
+                    position: absolute;
+                    top: 14px;
+                    right: 14px;
+                    background: rgba(255,255,255,.12);
+                    color: #fff;
+                    border: none;
+                    border-radius: 6px;
+                    padding: 8px 10px;
+                    cursor: pointer;
+                    font-size: 1em;
+                    line-height: 1;
+                }
+                .logout-btn:hover { background: rgba(255,255,255,.22); }
+                .scanner-content { padding: 20px; }
+                .scan-section { margin-bottom: 20px; }
+                .instructions {
+                    background: #fff;
+                    border: 1px solid #dcdcde;
+                    border-radius: 8px;
+                    padding: 14px 18px;
+                    margin-bottom: 16px;
+                    font-size: .93em;
+                    color: #3c434a;
+                }
+                .instructions h3 { margin: 0 0 8px 0; font-size: .98em; color: #1d2327; }
+                .instructions ol { margin-left: 20px; }
+                .instructions li { margin-bottom: 4px; }
+                .scanner-content > .instructions:first-of-type { display: none; }
+                .status-bar {
+                    background: #edf7ee;
+                    border: 1px solid #46b450;
+                    color: #1a4620;
+                    padding: 10px 16px;
+                    border-radius: 8px;
                     text-align: center;
-                    font-size: 16px;
-                }
-                
-                .participant-info-card {
-                    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
-                    padding: 25px;
-                    border-radius: 15px;
-                    margin: 20px 0;
-                    border: 2px solid #007cba;
-                }
-                
-                .participant-info-card h3 {
-                    color: #1565c0;
-                    margin-bottom: 15px;
-                }
-                
-                .deduct-selector {
-                    background: #e8f5e8;
-                    padding: 25px;
-                    border-radius: 15px;
-                    margin: 20px 0;
-                    border: 2px solid #28a745;
-                }
-                
-                .deduct-selector h4 {
-                    color: #155724;
+                    font-weight: 600;
+                    font-size: .95em;
                     margin-bottom: 20px;
-                    text-align: center;
-                    font-size: 1.2em;
                 }
-                
+                .scan-form {
+                    background: #f6f7f7;
+                    padding: 16px;
+                    border-radius: 10px;
+                    border: 1px solid #e5e7e8;
+                    margin-bottom: 16px;
+                }
+                .scan-input-group { margin-bottom: 10px; position: relative; }
+                .scan-input {
+                    width: 100%;
+                    padding: 14px 16px;
+                    font-size: 1.02em;
+                    border: 1px solid #c3c4c7;
+                    border-radius: 8px;
+                    background: #fff;
+                    color: #1d2327;
+                    outline: none;
+                }
+                .scan-input:focus {
+                    border-color: #2271b1;
+                    box-shadow: 0 0 0 3px rgba(34,113,177,.15);
+                }
+                .camera-section {
+                    background: #fff;
+                    border: 1px solid #dcdcde;
+                    border-radius: 10px;
+                    padding: 14px;
+                    margin-bottom: 12px;
+                }
+                .camera-section h3 { font-size: 1em; color: #1d2327; }
+                #qr-reader {
+                    border-radius: 8px;
+                    overflow: hidden;
+                    background: #f6f7f7;
+                    margin: 10px 0;
+                }
+                #qr-reader video { display: block; width: 100%; border-radius: 8px; }
+                .scan-button, .btn, .btn-primary, .btn-secondary, .btn-stop, .btn-camera {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 6px;
+                    min-width: 44px;
+                    min-height: 44px;
+                    padding: 11px 18px;
+                    font-size: 1em;
+                    font-family: inherit;
+                    border-radius: 8px;
+                    border: 1px solid #c3c4c7;
+                    background: #fff;
+                    color: #1d2327;
+                    cursor: pointer;
+                    transition: background .15s ease, border-color .15s ease;
+                }
+                .scan-button:hover, .btn:hover, .btn-secondary:hover { background: #f6f7f7; }
+                .btn-primary, .btn-camera {
+                    background: #2271b1;
+                    border-color: #2271b1;
+                    color: #fff;
+                    font-weight: 600;
+                }
+                .btn-primary:hover, .btn-camera:hover { background: #135e96; }
+                .btn-stop {
+                    background: #d63638;
+                    border-color: #d63638;
+                    color: #fff;
+                    font-weight: 600;
+                    margin-top: 10px;
+                }
+                .btn-stop:hover { background: #b32d2e; }
+                .search-results {
+                    background: #fff;
+                    border: 1px solid #dcdcde;
+                    border-radius: 8px;
+                    margin-top: 8px;
+                    overflow: hidden;
+                }
+                .search-result-item {
+                    padding: 12px 16px;
+                    border-bottom: 1px solid #f0f0f1;
+                    cursor: pointer;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: 10px;
+                    font-size: .97em;
+                }
+                .search-result-item:last-child { border-bottom: none; }
+                .search-result-item:hover { background: #f6f7f7; }
+                .no-result {
+                    padding: 14px 16px;
+                    text-align: center;
+                    color: #646970;
+                    font-size: .95em;
+                }
+                .scan-result {
+                    padding: 16px 18px;
+                    border-radius: 8px;
+                    font-size: 1.08em;
+                    font-weight: 600;
+                    margin-bottom: 16px;
+                    border: 1px solid #dcdcde;
+                    background: #f6f7f7;
+                    color: #1d2327;
+                }
+                .scan-success {
+                    background: #edf7ee;
+                    border-color: #46b450;
+                    color: #1a4620;
+                }
+                .scan-error {
+                    background: #fcf0f1;
+                    border-color: #d63638;
+                    color: #6b1d20;
+                }
+                .scan-warning {
+                    background: #fcf3dd;
+                    border-color: #f0a626;
+                    color: #6b4a05;
+                }
+                .deduct-selector {
+                    background: #fff;
+                    border: 1px solid #dcdcde;
+                    border-radius: 10px;
+                    padding: 16px;
+                    margin-bottom: 14px;
+                }
+                .deduct-selector h4 { margin: 0 0 12px 0; font-size: 1em; color: #1d2327; }
                 .deduct-buttons {
                     display: flex;
                     flex-wrap: wrap;
                     gap: 10px;
                     justify-content: center;
-                    margin-bottom: 20px;
                 }
-                
                 .deduct-btn {
-                    min-width: 60px;
-                    height: 60px;
-                    border: 3px solid #28a745;
-                    background: white;
-                    color: #28a745;
-                    border-radius: 12px;
-                    font-size: 20px;
-                    font-weight: bold;
+                    min-width: 56px;
+                    min-height: 56px;
+                    font-size: 1.15em;
+                    font-weight: 700;
+                    border: 2px solid #2271b1;
+                    background: #fff;
+                    color: #2271b1;
+                    border-radius: 8px;
                     cursor: pointer;
-                    transition: all 0.3s ease;
+                    transition: all .15s ease;
+                }
+                .deduct-btn:hover { background: #f0f6fc; }
+                .deduct-btn:active, .deduct-btn.selected { background: #2271b1; color: #fff; }
+                .guests-selector {
+                    background: #fff;
+                    padding: 16px;
+                    border-radius: 10px;
+                    margin-bottom: 16px;
+                    border: 1px solid #dcdcde;
+                }
+                .guests-selector h4 { margin: 0 0 12px 0; color: #1d2327; font-size: 1em; }
+                .guests-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+                .guest-btn {
+                    width: 50px;
+                    height: 50px;
+                    border: 2px solid #2271b1;
+                    background: #fff;
+                    color: #2271b1;
+                    border-radius: 8px;
+                    font-size: 1.05em;
+                    font-weight: 700;
+                    cursor: pointer;
+                    transition: all .15s ease;
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    position: relative;
                 }
-                
-                .deduct-btn:hover {
-                    background: #28a745;
-                    color: white;
-                    transform: translateY(-3px);
-                    box-shadow: 0 5px 15px rgba(40,167,69,0.3);
-                }
-                
-                .deduct-btn:active {
-                    transform: translateY(-1px);
-                }
-                
-                .quota-exhausted {
-                    background: #f8d7da;
-                    border: 2px solid #dc3545;
-                    color: #721c24;
-                    padding: 20px;
-                    border-radius: 15px;
-                    text-align: center;
-                    font-size: 1.1em;
-                    font-weight: 600;
-                }
-                
-                .scan-input {
-                    width: 100%;
-                    padding: 15px;
-                    font-size: 18px;
-                    border: 2px solid #ddd;
+                .guest-btn:hover { background: #f0f6fc; }
+                .guest-btn.selected { background: #2271b1; color: #fff; }
+                .participant-info-card {
+                    background: #fff;
+                    border: 1px solid #dcdcde;
                     border-radius: 10px;
-                    transition: border-color 0.3s ease;
+                    padding: 16px;
                 }
-                
-                .scan-input:focus {
-                    outline: none;
-                    border-color: #28a745;
-                    box-shadow: 0 0 0 3px rgba(40,167,69,0.1);
-                }
-                
-                .scan-button {
-                    width: 100%;
-                    padding: 15px;
-                    font-size: 16px;
-                    font-weight: 600;
-                    border: none;
-                    border-radius: 10px;
-                    cursor: pointer;
-                    transition: all 0.3s ease;
-                    text-transform: uppercase;
-                    letter-spacing: 1px;
-                }
-                
-                .btn-primary {
-                    background: #28a745;
-                    color: white;
-                }
-                
-                .btn-primary:hover {
-                    background: #1e7e34;
-                    transform: translateY(-2px);
-                }
-                
-                .btn-camera {
-                    background: #007bff;
-                    color: white;
-                    margin-top: 15px;
-                }
-                
-                .btn-camera:hover {
-                    background: #0056b3;
-                    transform: translateY(-2px);
-                }
-                
-                .btn-stop {
-                    background: #dc3545;
-                    color: white;
-                }
-                
-                .btn-stop:hover {
-                    background: #c82333;
-                }
-                
-                .camera-section {
-                    background: #f8f9fa;
-                    padding: 20px;
-                    border-radius: 15px;
-                    margin: 20px 0;
-                    text-align: center;
-                }
-                
-                #qr-reader {
-                    margin: 0 auto;
-                    max-width: 100%;
-                }
-                
-                .scan-result {
-                    margin-top: 20px;
-                    padding: 20px;
-                    border-radius: 10px;
-                    font-size: 16px;
-                    font-weight: 500;
-                }
-                
-                .scan-success {
-                    background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%);
-                    border: 2px solid #28a745;
-                    color: #155724;
-                }
-                
-                .scan-error {
-                    background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%);
-                    border: 2px solid #dc3545;
-                    color: #721c24;
-                }
-                
-                .scan-warning {
-                    background: linear-gradient(135deg, #fff3cd 0%, #ffeaa7 100%);
-                    border: 2px solid #ffc107;
-                    color: #856404;
-                }
-                
-                .participant-details {
-                    background: #e7f3ff;
-                    padding: 20px;
-                    border-radius: 15px;
-                    margin: 20px 0;
-                    border-left: 4px solid #007cba;
-                }
-                
-                .participant-email {
-                    font-size: 1.2em;
-                    font-weight: 600;
-                    color: #007cba;
-                    margin-bottom: 15px;
-                }
-                
+                .participant-info-card h3 { margin: 0 0 12px 0; font-size: 1em; color: #1d2327; }
+                .participant-email { color: #646970; font-size: .93em; margin-bottom: 12px; }
                 .quota-info {
-                    display: flex;
-                    justify-content: space-around;
-                    margin: 20px 0;
-                    flex-wrap: wrap;
-                    gap: 15px;
+                    display: grid;
+                    grid-template-columns: repeat(3, 1fr);
+                    gap: 10px;
                 }
-                
                 .quota-item {
-                    background: white;
-                    padding: 15px;
-                    border-radius: 10px;
-                    text-align: center;
-                    flex: 1;
-                    min-width: 100px;
-                    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-                }
-                
-                .quota-label {
-                    font-size: 0.9em;
-                    color: #666;
-                    margin-bottom: 5px;
-                }
-                
-                .quota-value {
-                    font-size: 1.5em;
-                    font-weight: bold;
-                    color: #28a745;
-                }
-                
-                .recent-scans {
-                    background: #f8f9fa;
-                    padding: 20px;
-                    border-radius: 15px;
-                    margin-top: 30px;
-                }
-                
-                .recent-scans h3 {
-                    color: #333;
-                    margin-bottom: 15px;
-                    font-size: 1.1em;
-                }
-                
-                .scan-item {
-                    background: white;
-                    padding: 12px;
+                    background: #f6f7f7;
+                    border: 1px solid #e5e7e8;
                     border-radius: 8px;
-                    margin-bottom: 8px;
+                    padding: 12px 8px;
+                    text-align: center;
+                }
+                .quota-label { font-size: .8em; color: #646970; text-transform: none; }
+                .quota-value { font-size: 1.5em; font-weight: 700; color: #1d2327; line-height: 1.2; }
+                .quota-exhausted { color: #d63638; font-weight: 700; }
+                .recent-scans {
+                    background: #fff;
+                    border: 1px solid #dcdcde;
+                    border-radius: 10px;
+                    padding: 14px 16px;
+                    margin-bottom: 16px;
+                }
+                .recent-scans h3 { margin: 0 0 8px 0; font-size: .98em; color: #1d2327; }
+                .scan-item {
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
-                    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+                    padding: 8px 0;
+                    border-bottom: 1px solid #f0f0f1;
+                    font-size: .93em;
+                    color: #3c434a;
                 }
-                
-                .scan-email {
-                    font-weight: 500;
-                    color: #333;
-                }
-                
-                .scan-time {
-                    font-size: 0.8em;
-                    color: #666;
-                }
-                
-                .instructions {
-                    background: #e7f3ff;
-                    padding: 20px;
-                    border-radius: 15px;
-                    margin: 20px 0;
-                    border-left: 4px solid #007cba;
-                }
-                
-                /* Cacher les instructions du haut - elles sont maintenant en bas */
-                .scanner-content > .instructions:first-of-type {
-                    display: none !important;
-                }
-                
-                .instructions h3 {
-                    color: #007cba;
-                    margin-bottom: 10px;
-                }
-                
-                .instructions ol {
-                    margin-left: 20px;
-                }
-                
-                .instructions li {
-                    margin: 8px 0;
-                }
-                
-                .status-bar {
-                    background: #28a745;
-                    color: white;
-                    padding: 10px 15px;
-                    border-radius: 25px;
-                    margin: 15px 0;
-                    text-align: center;
-                    font-size: 0.9em;
-                    font-weight: 500;
-                }
-                
-                .hidden {
-                    display: none !important;
-                }
-                
-                @media (max-width: 768px) {
-                    .scanner-container {
-                        margin: 5px;
-                        border-radius: 10px;
-                    }
-                    
-                    .scanner-content {
-                        padding: 20px;
-                    }
-                    
-                    .quota-info {
-                        flex-direction: column;
-                        gap: 10px;
-                    }
-                    
-                    .quota-item {
-                        min-width: auto;
-                    }
-                }
-                
-                .search-results {
-                    background: #fff;
-                    border: 1px solid #28a745;
+                .scan-item:last-child { border-bottom: none; }
+                .scan-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .scan-time { color: #646970; flex-shrink: 0; margin-left: 10px; }
+                .event-name { font-weight: 600; }
+                .info-box {
+                    background: #f6f7f7;
+                    border: 1px solid #e5e7e8;
                     border-radius: 8px;
-                    margin-top: 5px;
-                    box-shadow: 0 2px 8px rgba(40,167,69,0.08);
-                    z-index: 10;
-                    position: static;
+                    padding: 12px 16px;
+                    font-size: .92em;
+                    color: #3c434a;
+                    margin-bottom: 12px;
                 }
-                .search-result-item {
-                    padding: 10px 15px;
-                    cursor: pointer;
-                    border-bottom: 1px solid #f1f1f1;
-                    transition: background 0.2s;
-                }
-                .search-result-item:last-child { border-bottom: none; }
-                .search-result-item:hover {
-                    background: #e7f3ff;
-                }
-                .no-result {
-                    color: #888;
-                    padding: 12px;
-                    text-align: center;
-                }
-                
-                .logout-btn {
-                    position: absolute;
-                    top: 18px;
-                    right: 18px;
-                    background: rgba(0,0,0,0.08);
-                    border: none;
-                    color: #fff;
-                    opacity: 0.5;
-                    font-size: 1.6em;
-                    cursor: pointer;
-                    border-radius: 50%;
-                    width: 38px;
-                    height: 38px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    transition: opacity 0.2s, background 0.2s;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-                }
-                .logout-btn:hover {
-                    opacity: 1;
-                    background: rgba(0,0,0,0.18);
-                }
-                
-                /* --- Améliorations Responsive & Pro --- */
-                @media (max-width: 480px) {
-                    .scanner-container {
-                        max-width: 100vw;
-                        margin: 0;
-                        border-radius: 0;
-                        box-shadow: none;
-                    }
-                    .scanner-header {
-                        padding: 12px 5px 10px 5px;
-                        font-size: 1em;
-                    }
-                    .scanner-header h1 {
-                        font-size: 1.2em;
-                        margin-right: 0;
-                    }
-                    .user-info {
-                        font-size: 0.95em;
-                        margin-top: 8px;
-                        padding: 7px 8px;
-                    }
-                    .scanner-content {
-                        padding: 10px 3vw;
-                    }
-                    .scan-form {
-                        padding: 10px 2vw;
-                        margin-bottom: 15px;
-                    }
-                    .scan-input {
-                        padding: 12px;
-                        font-size: 1em;
-                    }
-                    .scan-button, .btn-stop, .btn-primary, .btn-camera {
-                        padding: 13px;
-                        font-size: 1em;
-                        border-radius: 8px;
-                    }
-                    .camera-section {
-                        padding: 10px 2vw;
-                        margin: 10px 0;
-                    }
-                    .instructions {
-                        padding: 10px 2vw;
-                        font-size: 0.98em;
-                    }
-                    .status-bar {
-                        font-size: 0.95em;
-                        padding: 8px 5px;
-                    }
-                    .quota-info {
-                        flex-direction: column;
-                        gap: 7px;
-                    }
-                    .quota-item {
-                        min-width: 0;
-                        padding: 10px 5px;
-                    }
-                    .participant-info-card, .deduct-selector, .participant-details, .recent-scans {
-                        padding: 10px 2vw;
-                        margin: 10px 0;
-                    }
-                }
-                /* Modernisation couleurs et boutons */
-                .scanner-header {
-                    background: linear-gradient(135deg, #1e90ff 0%, #00b894 100%);
-                }
-                .scan-form, .camera-section {
-                    background: #f4f6fb;
-                }
-                .scan-button, .btn-primary {
-                    background: #00b894;
-                    color: #fff;
-                    box-shadow: 0 2px 8px rgba(0,185,148,0.08);
-                }
-                .scan-button:hover, .btn-primary:hover {
-                    background: #00997a;
-                }
-                .btn-stop {
-                    background: #ff7675;
-                    color: #fff;
-                }
-                .btn-stop:hover {
-                    background: #d63031;
-                }
-                .btn-camera {
-                    background: #0984e3;
-                    color: #fff;
-                }
-                .btn-camera:hover {
-                    background: #0652dd;
-                }
-                .scan-input {
-                    border: 2px solid #00b894;
-                }
-                .scan-input:focus {
-                    border-color: #0984e3;
-                    box-shadow: 0 0 0 2px #81ecec;
-                }
-                .status-bar {
-                    background: #00b894;
-                }
-                .instructions {
-                    background: #e3f9f6;
-                    border-left: 4px solid #00b894;
-                }
-                .logout-btn {
-                    background: rgba(0,0,0,0.10);
-                    color: #fff;
-                }
-                .logout-btn:hover {
-                    background: rgba(0,0,0,0.18);
-                }
-                /* Amélioration accessibilité boutons */
-                .scan-button, .btn-stop, .btn-primary, .btn-camera {
-                    min-width: 44px;
-                    min-height: 44px;
+                .note { font-size: .88em; color: #646970; }
+                .qr-display { text-align: center; }
+                .qr-code { max-width: 220px; border-radius: 8px; }
+                .form-group { margin-bottom: 14px; }
+                .hidden { display: none !important; }
+                @media (max-width: 520px) {
+                    body { padding: 8px; }
+                    .scanner-content { padding: 14px; }
+                    .quota-value { font-size: 1.25em; }
+                    .deduct-btn { min-width: 50px; min-height: 50px; }
+                    .scanner-header h1 { font-size: 1.15em; }
                 }
             </style>
         </head>
@@ -2123,108 +1833,97 @@ class QR_Kermesse_Public {
             <title>Connexion Scanner - <?php bloginfo('name'); ?></title>
             <?php wp_head(); ?>
             <style>
-                body { 
-                    font-family: Arial, sans-serif; 
-                    margin: 0; 
-                    padding: 20px; 
-                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                body {
+                    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+                    margin: 0;
+                    padding: 20px;
+                    background: #f0f1f2;
                     min-height: 100vh;
                     display: flex;
                     align-items: center;
                     justify-content: center;
+                    color: #1d2327;
+                    line-height: 1.55;
                 }
-                .login-container { 
-                    max-width: 400px; 
+                .login-container {
+                    max-width: 400px;
                     width: 100%;
-                    background: white; 
-                    padding: 40px; 
-                    border-radius: 12px; 
-                    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+                    background: #fff;
+                    padding: 34px 32px;
+                    border-radius: 10px;
+                    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+                    border: 1px solid #e5e7e8;
                 }
-                .login-header { 
-                    text-align: center; 
-                    margin-bottom: 30px; 
-                    color: #333;
+                .login-header {
+                    text-align: center;
+                    margin-bottom: 26px;
                 }
                 .login-header h1 {
-                    margin: 0 0 10px 0;
-                    font-size: 28px;
-                    color: #667eea;
+                    margin: 0 0 6px 0;
+                    font-size: 1.45em;
+                    color: #1d2327;
+                    font-weight: 700;
                 }
-                .login-header p {
-                    margin: 0;
-                    color: #666;
-                    font-size: 16px;
-                }
-                .form-group { 
-                    margin-bottom: 20px; 
-                }
+                .login-header p { margin: 0; color: #646970; font-size: .95em; }
+                .form-group { margin-bottom: 18px; }
                 .form-group label {
                     display: block;
-                    margin-bottom: 8px;
+                    margin-bottom: 6px;
                     font-weight: 600;
-                    color: #333;
+                    font-size: .95em;
                 }
-                .form-input { 
-                    width: 100%; 
-                    padding: 15px; 
-                    font-size: 16px; 
-                    border: 2px solid #ddd; 
-                    border-radius: 8px; 
-                    margin-bottom: 10px;
-                    box-sizing: border-box;
-                    transition: border-color 0.3s ease;
+                .form-input {
+                    width: 100%;
+                    padding: 12px 14px;
+                    font-size: 1em;
+                    border: 1px solid #c3c4c7;
+                    border-radius: 8px;
+                    background: #fff;
+                    color: #1d2327;
+                    outline: none;
                 }
                 .form-input:focus {
-                    outline: none;
-                    border-color: #667eea;
+                    border-color: #2271b1;
+                    box-shadow: 0 0 0 3px rgba(34,113,177,.15);
                 }
-                .login-btn { 
-                    background: #667eea; 
-                    color: white; 
-                    padding: 15px 30px; 
-                    border: none; 
-                    border-radius: 8px; 
-                    font-size: 16px; 
-                    cursor: pointer; 
+                .login-btn {
                     width: 100%;
-                    transition: background 0.3s ease;
+                    background: #2271b1;
+                    color: #fff;
+                    border: 1px solid #2271b1;
+                    padding: 12px 18px;
+                    border-radius: 8px;
+                    font-size: 1em;
+                    font-weight: 600;
+                    cursor: pointer;
+                    transition: background .15s ease;
                 }
-                .login-btn:hover { 
-                    background: #5a67d8; 
-                }
-                .login-error { 
-                    background: #f8d7da; 
-                    border: 1px solid #f5c6cb; 
-                    color: #721c24; 
-                    padding: 12px; 
-                    border-radius: 6px; 
-                    margin-bottom: 20px;
+                .login-btn:hover { background: #135e96; }
+                .login-error {
+                    background: #fcf0f1;
+                    border: 1px solid #d63638;
+                    color: #6b1d20;
+                    padding: 10px 14px;
+                    border-radius: 8px;
+                    margin-bottom: 16px;
+                    font-size: .93em;
                 }
                 .remember-me {
                     display: flex;
                     align-items: center;
-                    margin-bottom: 20px;
-                }
-                .remember-me input {
-                    margin-right: 8px;
+                    gap: 8px;
+                    font-size: .93em;
+                    color: #3c434a;
+                    margin-bottom: 18px;
                 }
                 .scanner-info {
-                    background: #e3f2fd;
-                    border: 1px solid #bbdefb;
-                    color: #1565c0;
-                    padding: 15px;
+                    background: #f6f7f7;
+                    border: 1px solid #e5e7e8;
                     border-radius: 8px;
-                    margin-bottom: 25px;
+                    padding: 12px 16px;
+                    font-size: .9em;
+                    color: #646970;
                     text-align: center;
-                }
-                .scanner-info h3 {
-                    margin: 0 0 10px 0;
-                    font-size: 18px;
-                }
-                .scanner-info p {
-                    margin: 0;
-                    font-size: 14px;
                 }
             </style>
         </head>
