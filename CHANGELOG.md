@@ -2,6 +2,19 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.48] - 2026-12-15
+
+### Ajouté
+- **Bascule d'interface en un clic** : plus besoin de toucher à la base pour activer
+  l'interface Kermesse (V4).
+  - Interface ancienne active : notice « Nouvelle interface Kermesse disponible » avec
+    bouton **Activer l'interface Kermesse** sur toutes les pages QR Kermesse.
+  - Interface Kermesse active : lien discret « Revenir à l'ancienne interface » sous le
+    titre du tableau de bord.
+  - Bascules illimitées dans les deux sens ; le clic redirige directement sur le tableau
+    de bord de la nouvelle interface (et inversement). Sécurisé (nonce + capability
+    `manage_options`), même option `qrk_v4_enabled` sous le capot.
+
 ## [3.0.47] - 2026-12-15
 
 ### Refonte « V4 » — administration simplifiée (surcouche beta)
