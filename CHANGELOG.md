@@ -2,6 +2,71 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.47] - 2026-12-15
+
+### Refonte « V4 » — administration simplifiée (surcouche beta)
+La V4 est une **surcouche d'administration** construite sur le moteur V3 validé : aucune
+réécriture de la logique métier (approbations, endpoint AJAX quotas, envoi d'emails, QR codes,
+scanner restent inchangés). Elle s'active par option et reste réversible.
+
+#### Ajouté
+- **Menu « Kermesse »** simplifié : Accueil · + Nouvel événement · Événements · Dossiers ·
+  Emails · Statistiques · Entrée (scanner). L'ancien menu QR Kermesse est masqué en CSS
+  quand la V4 est active — toutes les anciennes pages restent accessibles par URL directe
+  (deep-links préservés, pas de remove_submenu_page).
+- **Assistant de création d'événement** (`page=qr-kermesse-wizard`) en 3 questions :
+  ① infos (nom, dates max +30 jours, lieu), ② mode d'inscription :
+  *Code d'invitation* (génère les codes + lien copiable `/?inscription_kermesse=CODE`),
+  *Import d'une liste* (CSV sur la page Participants), *Sans inscription* (tout en admin) ;
+  ③ emails (templates par défaut). Statut créé = `active`, require_approval = 1.
+- **Reprise des dossiers** d'un événement précédent dans l'assistant : réutilise le moteur
+  `copy_participants()` (3.0.39) — inscrits + dossiers famille (enfants, invités) copiés.
+- **Hub Emails** (`qr-kermesse-v4-emails`) : expéditeur/SMTP en tête (toujours visible) +
+  état des templates par déclencheur (Personnalisé / Par défaut), éditeurs existants inchangés.
+- **Page Événements refaite** : tableau sobre unifié (badges de statut, recherche conservée,
+  boutons « assistant » + « formulaire complet »).
+- **Page Statistiques** intégrée au menu V4 (déjà existante, auparavant inaccessible dans le
+  menu allégé).
+
+#### Modifié
+- **Onglets « Validations » réorganisés** : À valider · Dossiers famille · **Suivi participants**
+  · Historique. Quotas et Participants sont **fusionnés** en un seul onglet « Suivi participants »
+  (les infos communes vivent à un seul endroit) ; la table des participants embarque
+  l'historique des demandes de quota par participant (badge 📋 n sur la cellule Quota + modal
+  timeline date / ancien→nouveau / motif / statut). Les demandes en attente restent traitées
+  dans « À valider » uniquement ; `tab=quotas` reste routable par compat (deep-links) et est
+  mappé sur l'onglet participants.
+- **Auto-sélection d'événement** sur Suivi participants (comme les autres pages : un seul
+  événement en cours actif/brouillon → affichage direct, les terminés ne comptent pas ; le
+  sélecteur reste visible).
+- **Sélection d'événement en menu déroulant** partout (les grilles de cartes événement sont
+  remplacées deux fois à la demande).
+- **Design admin unifié** : palette native WordPress (bleu #2271b1 / gris) — tout accent violet
+  banni (83 occurrences remplacées) ; classes partagées dans `assets/css/admin.css`
+  (`.qrk-pagehead`, `.qrk-card`, `.qrk-tabs`, tables rayées, badges) ; plus de bandeaux à
+  dégradés, plus de doublon de navigation ; titre affiché une seule fois.
+- **Scanner public refait** : design flat sobre (fond gris neutre, carte blanche, en-tête sombre,
+  boutons natifs bleu/rouge, résultats de scan en teintes plates) — fonctionnalités et moteur
+  html5-qrcode inchangés ; page de connexion harmonisée.
+- **Nettoyage de la suite de tests** : `tests/test-dashboard.php` supprime automatiquement ses
+  données à la fin du run (préfixe « Kermesse Dashboard ») — ne pollue plus la base de test.
+
+#### Correction
+- Doublon d'accueil (2× H1) sur le menu top-level V4 (sous-page de même slug interdite).
+- Menu V4 invisible (« La page demandée n'existe pas ») : la classe V4 doit être chargée dans
+  la liste `load_feature_classes()` — l'autoloader seul ne suffit pas pour une classe du menu.
+- Contrainte UNIQUE (event_id, email) sur les participants : l'approbation d'un dossier famille
+  réutilise le participant existant au lieu d'échouer sur « Duplicate entry ».
+- Nom d'expéditeur des emails : vide ou défaut « QR Kermesse » → titre du site ; une config
+  personnalisée reste respectée.
+- Champ required masqué sur SMTP (validation HTML5 bloquait la sauvegarde) : validation
+  serveur à la place ; structure du formulaire email-config rééquilibrée.
+
+#### Activation
+- Option `qrk_v4_enabled` (1 = surcouche V4, 0 = admin V3 classique). En 3.0.47 la V4 reste
+  désactivée par défaut sur les sites existants : la mise à jour ne change rien tant que
+  l'option n'est pas activée. Documentation complète : [doc/V4.md](doc/V4.md).
+
 ## [3.0.46] - 2026-12-15
 
 ### Modifié

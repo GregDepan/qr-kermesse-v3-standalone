@@ -55,6 +55,24 @@ Dans l'onglet « À valider » :
 **QR Kermesse → Scanner** (ou utilisateurs dédiés : **Utilisateurs Scanner**)
 - Autorisez la caméra, scannez : validation instantanée et historique des entrées
 
+## Interface « V4 » (optionnelle, beta)
+
+Depuis la 3.0.47, un menu admin simplifié est disponible :
+
+1. **Activer** : `update_option('qrk_v4_enabled', '1')` (phpMyAdmin → wp_options, ou WP-CLI).
+   Désactivation : valeur `'0'`.
+2. **Menu Kermesse** : Accueil · + Nouvel événement · Événements · Dossiers · Emails ·
+   Statistiques · Entrée (scanner).
+3. **Créer un événement** : cliquez « + Nouvel événement » → assistant en 3 questions.
+   Choisissez le mode d'inscription (code d'invitation, import CSV ou saisie manuelle) ;
+   éventuellement « Reprendre les dossiers d'un événement précédent ».
+4. **Suivre** : Dossiers → onglets « À valider » (dossiers, modifications, quotas en attente)
+   et « Suivi participants » (liste complète + historique de quota par participant).
+5. **Emails** : hub « Emails » pour l'expéditeur/SMTP et l'état des templates.
+6. **Jour J** : « Entrée (scanner) » ouvre la page publique /scanner (design refait).
+
+Détails : [doc/V4.md](doc/V4.md).
+
 ## Permissions
 
 - **Administrateur** : toutes les fonctionnalités

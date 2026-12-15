@@ -2,7 +2,21 @@
 
 Un plugin WordPress complet pour la gestion d'événements de type kermesse : inscriptions des familles par code d'invitation, QR codes personnels, scanner d'entrée, quotas d'invités et files de validation centralisées.
 
-**Dernière version : 3.0.41** — [Notes de version](https://github.com/GregDepan/qr-kermesse-v3-standalone/releases)
+**Dernière version : 3.0.47** — [Notes de version](https://github.com/GregDepan/qr-kermesse-v3-standalone/releases)
+
+## 🎪 Administration « V4 » (surcouche simplifiée, beta)
+
+À partir de la 3.0.47, le plugin embarque une **surcouche d'administration** activable par option
+(`qrk_v4_enabled`, désactivée par défaut — la mise à jour ne change rien tant qu'elle n'est pas activée).
+Elle ne réécrit rien : menus et écrans refaits, moteur et données identiques. Voir [doc/V4.md](doc/V4.md).
+
+- **Menu « Kermesse »** : Accueil · + Nouvel événement · Événements · Dossiers · Emails · Statistiques · Entrée (scanner)
+- **Assistant de création** en 3 questions (infos / mode d'inscription : code d'invitation, import CSV ou saisie manuelle / emails) avec reprise des dossiers d'un événement précédent
+- **Dossiers unifiés** : onglets À valider · Dossiers famille · Suivi participants · Historique — quotas et participants fusionnés, historique de quota par participant
+- **Hub Emails** : expéditeur/SMTP + état des templates par déclencheur
+- **Design admin unifié** : palette native WordPress, plus de dégradés/violet, style partagé entre toutes les pages
+- **Scanner public refait** : design flat sobre, fonctionnalités inchangées
+- L'ancien menu reste accessible par URL directe (deep-links préservés)
 
 ## ✨ Fonctionnalités
 
