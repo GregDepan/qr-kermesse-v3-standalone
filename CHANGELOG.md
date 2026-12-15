@@ -2,6 +2,13 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.46] - 2026-12-15
+
+### Modifié
+- **Onglet Quotas simplifié** : la liste complète des demandes dans le style unifié de la file « À valider » (statut, participant, quota demandé, raison, événement, date, actions) — les cartes de stats et l'ancienne mise en page lourde disparaissent ; l'endpoint AJAX validé est inchangé
+- **Nouvel onglet Participants** : la page complète de gestion des participants intégrée dans la vue à onglets (même moteur, bannière restylée en carte claire, sélection d'événement conservée dans l'onglet)
+- Navigation unique : les pastilles de l'en-tête sont retirées (les onglets suffisent)
+
 ## [3.0.45] - 2026-12-15
 
 ### Retiré

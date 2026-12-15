@@ -1643,7 +1643,7 @@ class QR_Kermesse_Admin {
                 <?php else: ?>
                     <div class="qr-kermesse-events-grid">
                         <?php foreach ($events as $event): ?>
-                            <a href="<?php echo admin_url('admin.php?page=qr-kermesse-participants&event_id=' . $event->id); ?>" class="qr-kermesse-event-card">
+                            <a href="<?php echo admin_url('admin.php?page=' . (($_GET['page'] ?? '') === 'qr-kermesse-validations' ? 'qr-kermesse-validations&tab=participants&embed=validations' : 'qr-kermesse-participants') . '&event_id=' . $event->id); ?>" class="qr-kermesse-event-card">
                                 <h3><?php echo esc_html($event->name); ?></h3>
                                 <p><?php echo esc_html($event->location); ?></p>
                                 <small>
@@ -1768,7 +1768,7 @@ class QR_Kermesse_Admin {
         }
         
         // ----- Onglet actif -----
-        $valid_tab = in_array($_GET['tab'] ?? '', ['todo', 'families', 'quotas', 'history'], true) ? $_GET['tab'] : 'todo';
+        $valid_tab = in_array($_GET['tab'] ?? '', ['todo', 'families', 'quotas', 'participants', 'history'], true) ? $_GET['tab'] : 'todo';
         
         // ----- Données de la file unifiée -----
         $todo_rows = [];

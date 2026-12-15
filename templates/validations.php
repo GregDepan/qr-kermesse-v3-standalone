@@ -50,20 +50,7 @@ if (!function_exists('qrk_validations_status_label')) {
             <h1 class="qrk-pagehead-title">Validations</h1>
             <p class="qrk-pagehead-sub">Dossiers famille · modifications parentales · demandes de quota — tout se traite ici</p>
         </div>
-        <div class="qrk-pagehead-chips">
-            <a href="<?php echo esc_url($validations_base); ?>&tab=todo" class="qrk-chip<?php echo $valid_tab === 'todo' ? ' qrk-chip-active' : ''; ?>">
-                À valider <strong><?php echo count($todo_rows); ?></strong>
-            </a>
-            <a href="<?php echo esc_url($validations_base); ?>&tab=families&embed=validations" class="qrk-chip<?php echo $valid_tab === 'families' ? ' qrk-chip-active' : ''; ?>">
-                Dossiers famille
-            </a>
-            <a href="<?php echo esc_url($validations_base); ?>&tab=quotas&embed=validations" class="qrk-chip<?php echo $valid_tab === 'quotas' ? ' qrk-chip-active' : ''; ?>">
-                Quotas
-            </a>
-            <a href="<?php echo esc_url($validations_base); ?>&tab=history" class="qrk-chip<?php echo $valid_tab === 'history' ? ' qrk-chip-active' : ''; ?>">
-                Historique
-            </a>
-        </div>
+        
     </div>
 
     <?php foreach ($messages as $m): ?>
@@ -133,6 +120,21 @@ if (!function_exists('qrk_validations_status_label')) {
     }
 
     #qrk-validations-content .notice { margin: 0 0 14px; }
+
+    /* Onglet Participants embarqué : h1 et bannière dégradée → style unifié */
+    #qrk-validations-content h1 { display: none; }
+    #qrk-validations-content div[style*="linear-gradient(135deg, #667eea"] {
+        background: #fff !important; color: #2c3338 !important;
+        border: 1px solid #c3c4c7; border-radius: 8px;
+        box-shadow: none !important; padding: 14px 18px !important; margin-bottom: 16px;
+    }
+    #qrk-validations-content div[style*="linear-gradient(135deg, #667eea"] button {
+        background: #f0f0f1 !important; border: 1px solid #c3c4c7 !important;
+        color: #2c3338 !important; border-radius: 6px !important;
+    }
+    #qrk-validations-content div[style*="linear-gradient(135deg, #667eea"] button:hover {
+        background: #e2e4e7 !important;
+    }
     </style>
 
     <!-- Onglets -->
@@ -144,6 +146,8 @@ if (!function_exists('qrk_validations_status_label')) {
            href="<?php echo esc_url($validations_base); ?>&tab=families&embed=validations">Dossiers famille</a>
         <a class="nav-tab <?php echo $valid_tab === 'quotas' ? 'nav-tab-active' : ''; ?>"
            href="<?php echo esc_url($validations_base); ?>&tab=quotas&embed=validations">Quotas</a>
+        <a class="nav-tab <?php echo $valid_tab === 'participants' ? 'nav-tab-active' : ''; ?>"
+           href="<?php echo esc_url($validations_base); ?>&tab=participants&embed=validations">Participants</a>
         <a class="nav-tab <?php echo $valid_tab === 'history' ? 'nav-tab-active' : ''; ?>"
            href="<?php echo esc_url($validations_base); ?>&tab=history">🗂️ Historique</a>
     </nav>
@@ -497,7 +501,127 @@ if (!function_exists('qrk_validations_status_label')) {
         <?php ob_start(); $this->families_page(); echo ob_get_clean(); ?>
 
     <?php elseif ($valid_tab === 'quotas'): ?>
-        <?php include QR_KERMESSE_PATH . 'templates/quota-requests.php'; ?>
+        <?php
+        // Onglet Quotas simplifié : la liste complète des demandes (en attente d'abord),
+        // même style que la file « À valider ». L'ancien endpoint AJAX validé est réutilisé tel quel.
+        $qrk_db = QR_Kermesse_Database::get_instance();
+        $all_quota_requests = $qrk_db->get_results(
+            "SELECT pr.*, p.name AS participant_name, p.email AS participant_email, p.event_id AS p_event_id, e.name AS event_name
+             FROM {$qrk_db->get_table_name('participant_requests')} pr
+             LEFT JOIN {$qrk_db->get_table_name('participants')} p ON p.id = pr.participant_id
+             LEFT JOIN {$qrk_db->get_table_name('events')} e ON e.id = p.event_id
+             ORDER BY (pr.status = 'pending') DESC, pr.created_at DESC
+             LIMIT 500"
+        );
+        ?>
+        <div class="qrk-card" style="margin-bottom:16px;">
+            <table class="widefat" id="qrk-quota-table">
+                <thead><tr>
+                    <th style="width:110px;">Statut</th>
+                    <th>Participant</th>
+                    <th>Quota</th>
+                    <th>Raison</th>
+                    <th>Événement</th>
+                    <th>Date</th>
+                    <th style="width:190px;">Actions</th>
+                </tr></thead>
+                <tbody>
+                <?php if (empty($all_quota_requests)) : ?>
+                    <tr><td colspan="7" style="padding:20px;text-align:center;color:#787c82;">Aucune demande de quota.</td></tr>
+                <?php else : foreach ($all_quota_requests as $q) :
+                    $qid = (int) $q->id;
+                    $delta = (int) $q->new_quota - (int) $q->old_quota;
+                    ?>
+                    <tr class="qrk-quotarow" data-request="<?php echo $qid; ?>">
+                        <td>
+                            <?php if ($q->status === 'pending') : ?>
+                                <span class="qrk-qstatus" style="background:#fff3cd;color:#664d03;">En attente</span>
+                            <?php elseif ($q->status === 'approved') : ?>
+                                <span class="qrk-qstatus" style="background:#d4edda;color:#155724;">Approuvée</span>
+                            <?php else : ?>
+                                <span class="qrk-qstatus" style="background:#f8d7da;color:#721c24;">Rejetée</span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <strong><?php echo esc_html($q->participant_name ?: '—'); ?></strong>
+                            <?php if ($q->participant_email) : ?><small style="color:#787c82;display:block;"><?php echo esc_html($q->participant_email); ?></small><?php endif; ?>
+                        </td>
+                        <td style="white-space:nowrap;font-size:12px;">
+                            <strong><?php echo (int) $q->old_quota; ?> → <?php echo (int) $q->new_quota; ?></strong>
+                            <span style="color:#008a4b;font-weight:700;">(+<?php echo $delta; ?>)</span>
+                        </td>
+                        <td style="color:#50575e;font-size:12px;"><?php echo esc_html(mb_strimwidth($q->reason ?? '', 0, 60, '…')); ?></td>
+                        <td style="font-size:12px;"><?php echo esc_html($q->event_name ?: '—'); ?></td>
+                        <td style="color:#787c82;font-size:12px;"><?php echo esc_html(human_time_diff(strtotime($q->created_at))); ?></td>
+                        <td class="qrk-qactions" style="white-space:nowrap;">
+                            <?php if ($q->status === 'pending') : ?>
+                                <button type="button" class="button button-primary qrk-quota-btn" data-request="<?php echo $qid; ?>" data-do="approve" style="font-size:12px;">✔ Approuver</button>
+                                <button type="button" class="button qrk-quota-btn" data-request="<?php echo $qid; ?>" data-do="reject" style="font-size:12px;color:#b32d2e;border-color:#b32d2e;">✕ Rejeter</button>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+        <style>
+        .qrk-qstatus { display:inline-block; padding:2px 9px; border-radius:12px; font-size:11px; font-weight:700; }
+        </style>
+        <script>
+        (function() {
+            const ajaxUrl = <?php echo json_encode(admin_url('admin-ajax.php')); ?>;
+            const nonce = <?php echo json_encode($quota_nonce); ?>;
+            const $ = jQuery;
+            function showNotice(msg, isErr) {
+                const d = document.createElement('div');
+                d.className = 'notice ' + (isErr ? 'notice-error' : 'notice-success') + ' is-dismissible';
+                d.style.margin = '0 0 14px';
+                d.innerHTML = '<p>' + (isErr ? '⚠️ ' : '✅ ') + msg + '</p>';
+                document.getElementById('qrk-validations-notices').appendChild(d);
+            }
+            $('.qrk-quota-btn').on('click', function() {
+                const btn = jQuery(this);
+                const id = btn.data('request');
+                const doAct = btn.data('do');
+                const $row = btn.closest('tr');
+                btn.prop('disabled', true);
+                jQuery.post(ajaxUrl, {
+                    action: 'qr_kermesse_approve_request',
+                    request_id: id,
+                    request_action: doAct,
+                    nonce: nonce
+                }).done(function(response) {
+                    btn.prop('disabled', false);
+                    if (response && response.success) {
+                        $row.find('.qrk-qstatus')
+                            .attr('style', doAct === 'approve' ? 'background:#d4edda;color:#155724;' : 'background:#f8d7da;color:#721c24;')
+                            .text(doAct === 'approve' ? 'Approuvée' : 'Rejetée');
+                        $row.find('.qrk-qactions').html('<em style="color:#787c82;">' + (doAct === 'approve' ? 'Approuvée' : 'Rejetée') + '</em>');
+                        let msg = 'Demande #' + id + ' ' + (doAct === 'approve' ? 'approuvée' : 'rejetée') + '.';
+                        const emailInfo = { sent: !!(response.data && response.data.email_sent), error: (response.data && response.data.email_error) || '' };
+                        if (doAct === 'approve') {
+                            msg += emailInfo.sent ? ' Email de confirmation envoyé ✓' : ' ⚠️ Email NON envoyé : ' + (emailInfo.error || 'limite 1 email/minute — réessayez dans 1 minute.');
+                        }
+                        showNotice(msg, false);
+                    } else {
+                        showNotice('Erreur pour la demande #' + id + ' : ' + (response && response.data ? (response.data.message || JSON.stringify(response.data)) : 'réponse invalide'), true);
+                    }
+                }).fail(function() {
+                    btn.prop('disabled', false);
+                    showNotice('Erreur réseau pour la demande #' + id, true);
+                });
+            });
+        })();
+        </script>
+
+    <?php elseif ($valid_tab === 'participants'): ?>
+        <?php
+        // Onglet Participants : la page complète embarquée (même moteur que la page autonome).
+        // Bannière/h1 internes neutralisés par le CSS ci-dessous pour rester dans le style unifié.
+        ob_start();
+        $this->participants_page();
+        echo ob_get_clean();
+        ?>
 
     <?php else: /* history */ ?>
         <?php
