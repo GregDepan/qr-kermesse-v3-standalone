@@ -123,16 +123,16 @@ if (!function_exists('qrk_validations_status_label')) {
 
     /* Onglet Participants embarqué : h1 et bannière dégradée → style unifié */
     #qrk-validations-content h1 { display: none; }
-    #qrk-validations-content div[style*="linear-gradient(135deg, #667eea"] {
+    #qrk-validations-content div[style*="linear-gradient(135deg, #2271b1"] {
         background: #fff !important; color: #2c3338 !important;
         border: 1px solid #c3c4c7; border-radius: 8px;
         box-shadow: none !important; padding: 14px 18px !important; margin-bottom: 16px;
     }
-    #qrk-validations-content div[style*="linear-gradient(135deg, #667eea"] button {
+    #qrk-validations-content div[style*="linear-gradient(135deg, #2271b1"] button {
         background: #f0f0f1 !important; border: 1px solid #c3c4c7 !important;
         color: #2c3338 !important; border-radius: 6px !important;
     }
-    #qrk-validations-content div[style*="linear-gradient(135deg, #667eea"] button:hover {
+    #qrk-validations-content div[style*="linear-gradient(135deg, #2271b1"] button:hover {
         background: #e2e4e7 !important;
     }
     </style>

@@ -57,10 +57,7 @@ class QR_Kermesse_V4 {
 
         $admin = QR_Kermesse_Admin::get_instance();
 
-        add_submenu_page('qr-kermesse-v4-home', 'Accueil', 'Accueil', 'manage_options', 'qr-kermesse-v4-home', function() use ($admin) {
-            $admin->admin_dashboard_page();
-        });
-
+        // PAS de sous-page « Accueil » dupliquée : le top-level suffit (sinon rendu 2×).
         add_submenu_page('qr-kermesse-v4-home', 'Nouvel événement (assistant)', '+ Nouvel événement', 'manage_options', 'qr-kermesse-wizard', [$this, 'wizard_page']);
 
         add_submenu_page('qr-kermesse-v4-home', 'Événements', 'Événements', 'manage_options', 'qr-kermesse-v4-events', function() use ($admin) {
@@ -71,17 +68,21 @@ class QR_Kermesse_V4 {
             $admin->validations_page();
         });
 
-        add_submenu_page('qr-kermesse-v4-home', 'Participants', 'Participants', 'manage_options', 'qr-kermesse-v4-participants', function() use ($admin) {
-            $admin->participants_page();
-        });
-
         add_submenu_page('qr-kermesse-v4-home', 'Emails', 'Emails', 'manage_options', 'qr-kermesse-v4-emails', [$this, 'emails_page']);
 
-        add_submenu_page('qr-kermesse-v4-home', 'Entrée (scanner)', 'Entrée (scanner)', 'manage_options', 'qr-kermesse-v4-entry', [$this, 'entry_page']);
+        // Statistiques avancées (page existante, moteur V3)
+        if (class_exists('QR_Kermesse_Stats')) {
+            $stats = QR_Kermesse_Stats::get_instance();
+            if (is_callable([$stats, 'show_stats_page'])) {
+                add_submenu_page('qr-kermesse-v4-home', 'Statistiques', 'Statistiques', 'manage_options', 'qr-kermesse-v4-stats', function() use ($stats) {
+                    $stats->show_stats_page();
+                });
+            }
+        }
 
-        add_submenu_page('qr-kermesse-v4-home', 'Réglages', 'Réglages', 'manage_options', 'qr-kermesse-v4-settings', function() use ($admin) {
-            $admin->settings_page();
-        });
+        // Entrée (scanner) : lien DIRECT vers la page publique /scanner (pas de page intermédiaire)
+        add_submenu_page('qr-kermesse-v4-home', 'Entrée (scanner)', 'Entrée (scanner)', 'manage_options', home_url('/scanner'), '');
+
     }
 
     /**
@@ -167,6 +168,25 @@ class QR_Kermesse_V4 {
             exit;
         }
 
+        // Reprise des dossiers famille d'un événement précédent (moteur V3.0.39)
+        $copy_report = null;
+        $copy_source = intval($_POST['copy_from_event'] ?? 0);
+        if ($copy_source > 0 && $copy_source !== $event_id) {
+            $admin_instance = QR_Kermesse_Admin::get_instance();
+            if (is_callable([$admin_instance, 'copy_participants'])) {
+                $copy_result = $admin_instance->copy_participants($copy_source, $event_id);
+                if (is_wp_error($copy_result)) {
+                    $copy_report = ['error' => $copy_result->get_error_message()];
+                } else {
+                    $copy_report = [
+                        'copied'  => intval($copy_result['copied'] ?? 0),
+                        'families'=> intval($copy_result['families'] ?? 0),
+                        'failed'  => intval($copy_result['failed'] ?? 0),
+                    ];
+                }
+            }
+        }
+
         // Mode code d'invitation : générer automatiquement les codes
         $code_generated = null;
         if ($signup === 'code') {
@@ -198,7 +218,7 @@ class QR_Kermesse_V4 {
             }
         }
 
-        wp_safe_redirect(admin_url('admin.php?page=qr-kermesse-wizard&saved=1&event_id=' . $event_id . '&signup=' . $signup . ($code_generated ? '&code=' . $code_generated : '')));
+        wp_safe_redirect(admin_url('admin.php?page=qr-kermesse-wizard&saved=1&event_id=' . $event_id . '&signup=' . $signup . ($code_generated ? '&code=' . $code_generated : '') . ($copy_report ? '&copy=' . rawurlencode(json_encode($copy_report)) : '')));
         exit;
     }
 

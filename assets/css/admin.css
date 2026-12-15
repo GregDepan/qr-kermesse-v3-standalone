@@ -26,13 +26,13 @@
     left: 0;
     right: 0;
     height: 3px;
-    background: linear-gradient(90deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+    background: linear-gradient(90deg, #2271b1 0%, #135e96 50%, #72aee6 100%);
 }
 
 .qr-kermesse-card:hover {
     box-shadow: 0 8px 30px rgba(0,0,0,.15);
     transform: translateY(-3px);
-    border-color: #667eea;
+    border-color: #2271b1;
 }
 
 .qr-kermesse-card h2 {
@@ -454,7 +454,7 @@ input:checked + .slider:before {
     background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
     border-radius: 12px;
     font-size: 13px;
-    border-left: 4px solid #667eea;
+    border-left: 4px solid #2271b1;
     box-shadow: 0 2px 10px rgba(0,0,0,0.05);
 }
 
@@ -506,7 +506,7 @@ input:checked + .slider:before {
 }
 
 .qr-empty-state:hover {
-    border-color: #667eea;
+    border-color: #2271b1;
     background: linear-gradient(135deg, #f0f4ff 0%, #e8f0ff 100%);
 }
 
@@ -563,9 +563,9 @@ input:checked + .slider:before {
 }
 
 .qr-btn-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
     color: white;
-    border-color: #667eea;
+    border-color: #2271b1;
     box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
 }
 
@@ -603,8 +603,8 @@ input[type="checkbox"] {
 }
 
 input[type="checkbox"]:checked {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    border-color: #667eea;
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
+    border-color: #2271b1;
 }
 
 input[type="checkbox"]:checked::after {
@@ -619,7 +619,7 @@ input[type="checkbox"]:checked::after {
 }
 
 input[type="checkbox"]:hover {
-    border-color: #667eea;
+    border-color: #2271b1;
     box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
@@ -684,7 +684,7 @@ input[type="checkbox"]:hover {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
     color: white;
     padding: 40px;
     border-radius: 16px;
@@ -793,11 +793,11 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-action-primary .qr-kermesse-action-icon {
-    background: linear-gradient(135deg, #667eea, #764ba2);
+    background: linear-gradient(135deg, #2271b1, #135e96);
 }
 
 .qr-kermesse-action-events .qr-kermesse-action-icon {
-    background: linear-gradient(135deg, #f093fb, #f5576c);
+    background: linear-gradient(135deg, #72aee6, #f5576c);
 }
 
 .qr-kermesse-action-participants .qr-kermesse-action-icon {
@@ -856,7 +856,7 @@ input[type="checkbox"]:hover {
     left: 0;
     right: 0;
     height: 4px;
-    background: linear-gradient(90deg, #667eea, #764ba2);
+    background: linear-gradient(90deg, #2271b1, #135e96);
 }
 
 .qr-kermesse-stat-card:hover {
@@ -865,7 +865,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-stat-events::before {
-    background: linear-gradient(90deg, #f093fb, #f5576c);
+    background: linear-gradient(90deg, #72aee6, #f5576c);
 }
 
 .qr-kermesse-stat-participants::before {
@@ -899,7 +899,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-stat-events .qr-kermesse-stat-icon {
-    background: linear-gradient(135deg, #f093fb, #f5576c);
+    background: linear-gradient(135deg, #72aee6, #f5576c);
 }
 
 .qr-kermesse-stat-participants .qr-kermesse-stat-icon {
@@ -959,7 +959,7 @@ input[type="checkbox"]:hover {
 
 .qr-kermesse-badge-primary {
     background: #e7f3ff;
-    color: #667eea;
+    color: #2271b1;
 }
 
 .qr-kermesse-progress-bar {
@@ -1043,7 +1043,7 @@ input[type="checkbox"]:hover {
 
 .qr-kermesse-setup-icon {
     font-size: 64px;
-    color: #667eea;
+    color: #2271b1;
     margin-bottom: 20px;
 }
 
@@ -1278,7 +1278,7 @@ input[type="checkbox"]:hover {
 
 .qr-kermesse-page-title h1 .dashicons {
     font-size: 32px;
-    color: #667eea;
+    color: #2271b1;
 }
 
 .qr-kermesse-page-subtitle {
@@ -1327,7 +1327,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-btn-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
     color: white;
     box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
 }
@@ -1390,7 +1390,7 @@ input[type="checkbox"]:hover {
 
 .qr-kermesse-search-input:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: #2271b1;
     box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
@@ -1411,7 +1411,7 @@ input[type="checkbox"]:hover {
 
 .qr-kermesse-filter-select:focus {
     outline: none;
-    border-color: #667eea;
+    border-color: #2271b1;
     box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
 }
 
@@ -1436,7 +1436,7 @@ input[type="checkbox"]:hover {
 .qr-kermesse-event-card:hover {
     transform: translateY(-4px);
     box-shadow: 0 10px 30px rgba(0,0,0,0.1);
-    border-color: #667eea;
+    border-color: #2271b1;
 }
 
 .qr-kermesse-event-header {
@@ -1636,7 +1636,7 @@ input[type="checkbox"]:hover {
 
 /* Page header pour le formulaire */
 .qr-kermesse-page-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
     color: white;
     padding: 30px;
     border-radius: 12px;
@@ -1719,7 +1719,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-section-header h2 .dashicons {
-    color: #667eea;
+    color: #2271b1;
     font-size: 20px;
 }
 
@@ -1750,7 +1750,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-form-group-focused .qr-kermesse-label {
-    color: #667eea;
+    color: #2271b1;
     transform: translateY(-2px);
     transition: all 0.3s ease;
 }
@@ -1789,7 +1789,7 @@ input[type="checkbox"]:hover {
 .qr-kermesse-input:focus,
 .qr-kermesse-textarea:focus,
 .qr-kermesse-select:focus {
-    border-color: #667eea;
+    border-color: #2271b1;
     box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
     transform: translateY(-1px);
 }
@@ -1889,7 +1889,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-toggle input:checked + .qr-kermesse-toggle-slider {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
 }
 
 .qr-kermesse-toggle input:checked + .qr-kermesse-toggle-slider:before {
@@ -2024,14 +2024,14 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-field-card:hover {
-    border-color: #667eea;
+    border-color: #2271b1;
     background: #f8f9ff;
     transform: translateY(-2px);
     box-shadow: 0 8px 25px rgba(102, 126, 234, 0.15);
 }
 
 .qr-kermesse-field-card.qr-kermesse-field-active {
-    border-color: #667eea;
+    border-color: #2271b1;
     background: linear-gradient(135deg, #f8f9ff 0%, #ffffff 100%);
     box-shadow: 0 4px 15px rgba(102, 126, 234, 0.1);
 }
@@ -2056,13 +2056,13 @@ input[type="checkbox"]:hover {
     align-items: center;
     justify-content: center;
     background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-    color: #667eea;
+    color: #2271b1;
     flex-shrink: 0;
     transition: all 0.3s ease;
 }
 
 .qr-kermesse-field-card.qr-kermesse-field-active .qr-kermesse-field-icon {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
     color: white;
 }
 
@@ -2140,7 +2140,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-switch input:checked + .qr-kermesse-switch-slider {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
 }
 
 .qr-kermesse-switch input:checked + .qr-kermesse-switch-slider:before {
@@ -2165,7 +2165,7 @@ input[type="checkbox"]:hover {
 }
 
 .qr-kermesse-badge-primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
     color: white;
 }
 
@@ -2570,13 +2570,13 @@ input[type="checkbox"]:hover {
 
 .scan-details-btn:hover {
     background: #f8f9fa;
-    border-color: #667eea;
-    color: #667eea;
+    border-color: #2271b1;
+    color: #2271b1;
 }
 
 /* Styles pour les statistiques de participants */
 .qr-stat-participants .qr-kermesse-stat-icon {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #2271b1 0%, #135e96 100%);
 }
 
 .qr-stat-guests-expected .qr-kermesse-stat-icon {
@@ -2636,14 +2636,14 @@ input[type="checkbox"]:hover {
 
 /* Amélioration de l'accessibilité */
 .qr-participant-card:focus-within {
-    outline: 2px solid #667eea;
+    outline: 2px solid #2271b1;
     outline-offset: 2px;
 }
 
 .qr-status-badge:focus,
 .qr-email-indicator:focus,
 .scan-details-btn:focus {
-    outline: 2px solid #667eea;
+    outline: 2px solid #2271b1;
     outline-offset: 2px;
 }
 
@@ -2654,7 +2654,7 @@ input[type="checkbox"]:hover {
     justify-content: center;
     gap: 12px;
     padding: 40px;
-    color: #667eea;
+    color: #2271b1;
     font-size: 16px;
 }
 
@@ -2786,3 +2786,49 @@ input[type="checkbox"]:hover {
         grid-template-columns: repeat(2, 1fr);
     }
 }
+
+
+/* ============================================================
+   V4 — Style unifié global (toutes les pages du menu Kermesse)
+   ============================================================ */
+.qr-kermesse-admin { max-width: 100% !important; }
+
+/* En-tête de page : titre + sous-titre à gauche */
+.qrk-pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 4px 0 14px; border-bottom: 1px solid #dcdcde; margin-bottom: 16px; }
+.qrk-pagehead-main { flex: 1; }
+.qrk-pagehead-title { margin: 0; padding: 0; font-size: 23px; line-height: 1.2; font-weight: 700; color: #1d2327; display: flex; align-items: center; gap: 10px; }
+.qrk-pagehead-sub { margin: 4px 0 0; font-size: 13px; color: #646970; }
+.qrk-pagehead-chips { display: flex; gap: 8px; flex-shrink: 0; }
+.qrk-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border: 1px solid #c3c4c7; border-radius: 6px; background: #fff; color: #2c3338; font-size: 13px; font-weight: 600; text-decoration: none; }
+.qrk-chip strong { font-size: 12px; background: #f0f0f1; border-radius: 9px; padding: 1px 8px; color: #2c3338; }
+.qrk-chip.qrk-chip-active { background: #2271b1; border-color: #2271b1; color: #fff; }
+.qrk-chip.qrk-chip-active strong { background: rgba(255,255,255,.22); color: #fff; }
+.qrk-chip:hover { border-color: #2271b1; color: #2271b1; }
+.qrk-chip.qrk-chip-active:hover { color: #fff; }
+@media (max-width: 960px) { .qrk-pagehead { flex-direction: column; align-items: flex-start; } }
+
+/* Onglets */
+.qrk-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 16px; border-bottom: 1px solid #c3c4c7; padding-bottom: 0; }
+.qrk-tabs .nav-tab { border: 1px solid transparent; border-bottom: none; border-radius: 6px 6px 0 0; margin-bottom: -1px; background: transparent; color: #2c3338; font-weight: 600; }
+.qrk-tabs .nav-tab-active, .qrk-tabs .nav-tab:hover { border-color: #c3c4c7; background: #fff; color: #2271b1; }
+
+/* Cartes unifiées (PAS « .card » : collision WP forms.min.css max-width:520px) */
+.qrk-card { background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.04); margin-bottom: 16px; }
+.qrk-card-header { border-bottom: 1px solid #dcdcde; background: #f6f7f7; padding: 10px 14px; margin: 0; font-weight: 600; }
+.qrk-card-body { padding: 14px 16px; }
+
+/* Tables */
+.qr-kermesse-admin .widefat, .qr-kermesse-admin .wp-list-table { border-radius: 8px; overflow: hidden; border: 1px solid #c3c4c7; }
+.qr-kermesse-admin .widefat thead th, .qr-kermesse-admin .widefat tfoot th { background: #f6f7f7; font-weight: 700; }
+.qr-kermesse-admin .widefat tbody tr:nth-child(even) { background: #f9f9fa; }
+
+/* Boutons cohérents */
+.qr-kermesse-admin .button-primary { border-radius: 6px; }
+.qr-kermesse-admin .button { border-radius: 6px; }
+
+/* Badges de statut */
+.qrk-badge { display: inline-block; padding: 2px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; }
+.qrk-badge-ok { background: #d4edda; color: #155724; }
+.qrk-badge-ko { background: #f8d7da; color: #721c24; }
+.qrk-badge-wait { background: #fff3cd; color: #856404; }
+.qrk-badge-info { background: #e3f2fd; color: #135e96; }

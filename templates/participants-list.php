@@ -26,12 +26,12 @@ if (class_exists('QR_Kermesse_Participants')) {
 
 <!-- Titre principal de la page (style gestion des événements) -->
 <h1 style="font-size: 2em; font-weight: 700; color: #2c3e50; margin-bottom: 18px; letter-spacing: -1px; display: flex; align-items: center; gap: 10px;">
-    <span class="dashicons dashicons-groups" style="color: #667eea; font-size: 1.2em;"></span>
+    <span class="dashicons dashicons-groups" style="color: #2271b1; font-size: 1.2em;"></span>
     Participants – <?php echo esc_html($event->name); ?>
 </h1>
 
 <!-- Header compact et professionnel (sans titre principal) -->
-<div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
+<div style="background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
         <!-- Statistiques -->
         <div style="flex: 1; min-width: 300px;">
@@ -123,9 +123,9 @@ if (class_exists('QR_Kermesse_Participants')) {
 
 <!-- Actions en masse -->
 <div id="bulk-actions-bar" style="display: none; margin-bottom: 12px; background: #f8f9fa; border-radius: 8px; padding: 10px 18px; box-shadow: 0 1px 4px rgba(102,126,234,0.07); align-items: center; gap: 12px;">
-    <span style="font-weight: 600; color: #764ba2; margin-right: 10px;">Actions en masse :</span>
+    <span style="font-weight: 600; color: #135e96; margin-right: 10px;">Actions en masse :</span>
     <button id="bulk-delete-btn" style="background: #e74c3c; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">🗑️ Supprimer</button>
-    <button id="bulk-welcome-btn" style="background: #667eea; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">✉️ Mail d'accueil</button>
+    <button id="bulk-welcome-btn" style="background: #2271b1; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">✉️ Mail d'accueil</button>
     <button id="bulk-reminder-btn" style="background: #ff9800; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">⏰ Mail de rappel</button>
     <button id="bulk-export-pdf-btn" style="background: #28a745; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">📄 Export PDF</button>
     <span id="bulk-actions-count" style="margin-left: 18px; color: #888; font-size: 13px;"></span>
@@ -153,7 +153,7 @@ if (class_exists('QR_Kermesse_Participants')) {
     </div>
     
     <!-- Légende des statuts d'email compacte -->
-    <div style="margin: 18px 0 10px 0; padding: 12px 16px; background: white; border-radius: 8px; border-left: 4px solid #667eea; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+    <div style="margin: 18px 0 10px 0; padding: 12px 16px; background: white; border-radius: 8px; border-left: 4px solid #2271b1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
         <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap; font-size: 13px;">
             <span style="font-weight: 600; color: #2c3e50;">📧 Statuts emails :</span>
             <span style="display: flex; align-items: center; gap: 5px; color: #6c757d;">
@@ -320,7 +320,7 @@ if (class_exists('QR_Kermesse_Participants')) {
     <div style="background: white; border-radius: 12px; width: 100%; max-width: 520px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 15px 35px rgba(0,0,0,0.2); overflow: hidden;">
         
         <!-- Header compact -->
-        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
+        <div style="background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
             <h3 style="margin: 0; font-size: 1.2em; font-weight: 600; color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.2);">✨ Ajouter un participant</h3>
             <button onclick="closeModal('add-participant-modal')" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: white; font-size: 22px; font-weight: bold; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;">&times;</button>
         </div>
@@ -330,7 +330,7 @@ if (class_exists('QR_Kermesse_Participants')) {
             
             <!-- Information sur les champs obligatoires compact -->
             <?php if (!empty($required_fields) && count($required_fields) > 1): ?>
-                <div style="background: linear-gradient(135deg, #e8f4fd 0%, #f0f4ff 100%); border-left: 3px solid #667eea; padding: 12px 15px; margin-bottom: 20px; border-radius: 8px; font-size: 13px;">
+                <div style="background: linear-gradient(135deg, #e8f4fd 0%, #f0f4ff 100%); border-left: 3px solid #2271b1; padding: 12px 15px; margin-bottom: 20px; border-radius: 8px; font-size: 13px;">
                     <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px;">
                         <span style="font-size: 14px;">ℹ️</span>
                         <strong style="color: #2c3e50; font-size: 14px;">Champs obligatoires</strong>
@@ -434,7 +434,7 @@ if (class_exists('QR_Kermesse_Participants')) {
                 ❌ Annuler
             </button>
             <button type="submit" form="add-participant-form"
-                    style="padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    style="padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease; background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                 ✅ Ajouter
             </button>
         </div>
@@ -447,7 +447,7 @@ if (class_exists('QR_Kermesse_Participants')) {
     <div style="background: white; border-radius: 12px; width: 100%; max-width: 520px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 15px 35px rgba(0,0,0,0.2); overflow: hidden;">
         
         <!-- Header compact -->
-        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
+        <div style="background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
             <h3 style="margin: 0; font-size: 1.2em; font-weight: 600; color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.2);">✏️ Modifier le participant</h3>
             <button onclick="closeModal('edit-participant-modal')" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: white; font-size: 22px; font-weight: bold; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;">&times;</button>
         </div>
@@ -455,7 +455,7 @@ if (class_exists('QR_Kermesse_Participants')) {
         <!-- Contenu scrollable compact -->
         <div id="edit-participant-form-container" style="flex: 1; overflow-y: auto; padding: 20px; background: white; min-height: 0;">
             <!-- Contenu chargé via AJAX -->
-            <div class="loading" style="text-align: center; padding: 30px; color: #667eea;">Chargement...</div>
+            <div class="loading" style="text-align: center; padding: 30px; color: #2271b1;">Chargement...</div>
         </div>
         
         <!-- Footer compact -->
@@ -465,7 +465,7 @@ if (class_exists('QR_Kermesse_Participants')) {
                 ❌ Annuler
             </button>
             <button type="button" id="save-participant-btn" 
-                    style="padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    style="padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease; background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                 💾 Sauvegarder
             </button>
         </div>
@@ -477,7 +477,7 @@ if (class_exists('QR_Kermesse_Participants')) {
 <div id="import-csv-modal" class="qr-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999999; display: none; justify-content: center; align-items: center; padding: 15px; box-sizing: border-box;">
     <div style="background: white; border-radius: 12px; width: 100%; max-width: 520px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 15px 35px rgba(0,0,0,0.2); overflow: hidden;">
         <!-- Header compact -->
-        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
+        <div style="background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
             <h3 style="margin: 0; font-size: 1.2em; font-weight: 600; color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.2);">⬆️ Importer des participants (CSV)</h3>
             <button onclick="closeModal('import-csv-modal')" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: white; font-size: 22px; font-weight: bold; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;">&times;</button>
         </div>
@@ -499,7 +499,7 @@ if (class_exists('QR_Kermesse_Participants')) {
                     ❌ Annuler
                 </button>
                 <button type="submit" class="qr-btn qr-btn-primary" 
-                        style="padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                        style="padding: 10px 20px; border-radius: 8px; border: none; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s ease; background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                     🚀 Importer
                 </button>
             </div>
@@ -511,14 +511,14 @@ if (class_exists('QR_Kermesse_Participants')) {
 <div id="scan-details-modal" class="qr-modal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 999999; display: none; justify-content: center; align-items: center; padding: 15px; box-sizing: border-box;">
     <div style="background: white; border-radius: 12px; width: 100%; max-width: 650px; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 15px 35px rgba(0,0,0,0.2); overflow: hidden;">
         <!-- Header compact -->
-        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
+        <div style="background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; padding: 18px 22px; display: flex; justify-content: space-between; align-items: center; min-height: 60px;">
             <h3 style="margin: 0; font-size: 1.2em; font-weight: 600; color: white; text-shadow: 0 1px 2px rgba(0,0,0,0.2);">👁️ Détails des scans</h3>
             <button onclick="closeModal('scan-details-modal')" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: white; font-size: 22px; font-weight: bold; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease;">&times;</button>
         </div>
         <!-- Contenu scrollable compact -->
         <div id="scan-details-body" style="flex: 1; overflow-y: auto; padding: 20px; background: white; min-height: 0;">
             <!-- Contenu chargé via AJAX -->
-            <div class="loading" style="text-align: center; padding: 30px; color: #667eea;">Chargement...</div>
+            <div class="loading" style="text-align: center; padding: 30px; color: #2271b1;">Chargement...</div>
         </div>
     </div>
 </div>
@@ -643,7 +643,7 @@ function showScanDetails(participantId) {
         return;
     }
 
-    body.innerHTML = '<div class="loading" style="text-align: center; padding: 40px; color: #667eea; font-size: 1.1em;">📊 Chargement des détails des scans...</div>';
+    body.innerHTML = '<div class="loading" style="text-align: center; padding: 40px; color: #2271b1; font-size: 1.1em;">📊 Chargement des détails des scans...</div>';
     
     // Ouvrir le modal avec animation moderne
     modal.style.display = 'flex';
@@ -700,7 +700,7 @@ function editParticipant(participantId) {
         return;
     }
 
-    container.innerHTML = '<div class="loading" style="text-align: center; padding: 30px; color: #667eea;">Chargement des données...</div>';
+    container.innerHTML = '<div class="loading" style="text-align: center; padding: 30px; color: #2271b1;">Chargement des données...</div>';
     
     // Ouvrir le modal
     modal.style.display = 'flex';
@@ -898,7 +898,7 @@ document.addEventListener('DOMContentLoaded', function() {
         `;
         
         searchInput.addEventListener('focus', function() {
-            this.style.borderColor = '#667eea';
+            this.style.borderColor = '#2271b1';
             this.style.boxShadow = '0 0 0 3px rgba(102, 126, 234, 0.1)';
         });
         

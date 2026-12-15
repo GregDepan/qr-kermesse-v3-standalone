@@ -16,6 +16,7 @@ $wiz_code = sanitize_text_field($_GET['code'] ?? '');
 $wiz_db = QR_Kermesse_Database::get_instance();
 $wiz_event = $wiz_event_id ? $wiz_db->get_row("SELECT * FROM {$wiz_db->get_table_name('events')} WHERE id = %d", [$wiz_event_id]) : null;
 $wiz_invite_base = home_url('/?inscription_kermesse=');
+$wiz_events = $wiz_db->get_results("SELECT id, name FROM {$wiz_db->get_table_name('events')} WHERE name <> '' ORDER BY id DESC LIMIT 100");
 
 if ($wiz_saved && $wiz_event) :
 ?>
@@ -42,6 +43,18 @@ if ($wiz_saved && $wiz_event) :
         </div>
     </div>
     <?php endif; ?>
+    <?php
+    $wiz_copy = json_decode(sanitize_text_field(wp_unslash($_GET['copy'] ?? '')), true);
+    if (is_array($wiz_copy)) :
+        if (!empty($wiz_copy['error'])) : ?>
+        <div class="notice notice-error"><p>⚠️ Reprise des dossiers : <?php echo esc_html($wiz_copy['error']); ?></p></div>
+        <?php else : ?>
+        <div class="notice notice-success"><p>
+            <?php printf('Dossiers repris : %d participant(s) et %d dossier(s) famille copiés depuis l\'événement précédent.', (int) $wiz_copy['copied'], (int) $wiz_copy['families']); ?>
+            <?php if (!empty($wiz_copy['failed'])) : ?> ⚠️ <?php echo (int) $wiz_copy['failed']; ?> n'ont pas pu être copiés (email déjà présent ?).<?php endif; ?>
+        </p></div>
+    <?php endif; endif; ?>
+
     <div class="qrk-card" style="margin-bottom:16px;">
         <div style="padding:16px 18px;">
             <h2 style="margin:0 0 8px;font-size:15px;">2️⃣ Validez les dossiers qui arrivent</h2>
@@ -132,6 +145,18 @@ endif;
         </div>
         <div id="wiz-import-options" style="display:none;background:#f6f7f7;border:1px solid #dcdcde;border-radius:8px;padding:12px 16px;margin-bottom:14px;">
             <p style="margin:0;font-size:13px;color:#50575e;">Après la création, vous arriverez directement sur la page <strong>Participants</strong> de cet événement avec l'outil d'import CSV ouvert.</p>
+        </div>
+
+        <div style="background:#f6f7f7;border:1px solid #dcdcde;border-radius:8px;padding:12px 16px;margin-bottom:14px;">
+            <strong>Reprendre les dossiers d'un événement précédent</strong>
+            <p style="margin:6px 0 8px;font-size:12px;color:#50575e;">Optionnel — copie les dossiers famille déjà validés d'un ancien événement (participants et invités), pour ne pas faire remplir le formulaire à nouveau.</p>
+            <label>Événement source :</label>
+            <select name="copy_from_event" style="margin:0 8px;">
+                <option value="0">— Aucun, partir de zéro —</option>
+                <?php foreach ((array) $wiz_events as $we) : ?>
+                    <option value="<?php echo (int) $we->id; ?>"><?php echo esc_html($we->name); ?></option>
+                <?php endforeach; ?>
+            </select>
         </div>
 
         <h2 style="margin:20px 0 12px;font-size:14px;color:#2271b1;">3 · Les emails</h2>

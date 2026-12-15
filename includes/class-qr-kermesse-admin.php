@@ -2702,7 +2702,7 @@ class QR_Kermesse_Admin {
         }
         $html .= '</h4>';
 
-        $html .= '<div style="background: #f8f9fa; padding: 12px; border-radius: 6px; margin-bottom: 15px; border-left: 4px solid #667eea;">';
+        $html .= '<div style="background: #f8f9fa; padding: 12px; border-radius: 6px; margin-bottom: 15px; border-left: 4px solid #2271b1;">';
         $html .= '<strong>📧 Email :</strong> ' . esc_html($participant->email) . '<br>';
         $html .= '<strong>🎫 Code QR :</strong> <code>' . esc_html($participant->qr_code) . '</code><br>';
         $html .= '<strong>👥 Quota invités :</strong> ' . intval($participant->guest_quota);
