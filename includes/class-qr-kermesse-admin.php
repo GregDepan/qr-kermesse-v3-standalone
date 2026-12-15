@@ -1605,6 +1605,9 @@ class QR_Kermesse_Admin {
             }
         }
         
+        // Sélecteur d'événement toujours visible (changement rapide)
+        $this->participants_event_selector($event_id);
+        
         // Charger le template avec les données
         $template_path = QR_KERMESSE_PATH . 'templates/participants-list.php';
         if (file_exists($template_path)) {
@@ -1617,6 +1620,46 @@ class QR_Kermesse_Admin {
     /**
      * Sélection d'événement pour les participants
      */
+    /**
+     * Sélecteur d'événement simple (menu déroulant) — partagé sélection + vue liste.
+     */
+    private function participants_event_selector($selected_id = 0) {
+        if (!$this->database) {
+            return;
+        }
+        $events = $this->database->get_results(
+            "SELECT * FROM {$this->database->get_table_name('events')} ORDER BY date_start DESC"
+        );
+        $is_embed = (($_GET['page'] ?? '') === 'qr-kermesse-validations');
+        ?>
+        <div class="qrk-card" style="margin-bottom:16px;">
+            <div class="qrk-card-body" style="display:flex;gap:10px;align-items:center;">
+                <?php if (empty($events)): ?>
+                    <p style="margin:0;"><em>Aucun événement trouvé. <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>">Créer un événement</a></em></p>
+                <?php else: ?>
+                    <form method="get" style="display:flex;gap:10px;align-items:center;margin:0;">
+                        <?php if ($is_embed): ?>
+                            <input type="hidden" name="page" value="qr-kermesse-validations">
+                            <input type="hidden" name="tab" value="participants">
+                            <input type="hidden" name="embed" value="validations">
+                        <?php else: ?>
+                            <input type="hidden" name="page" value="qr-kermesse-participants">
+                        <?php endif; ?>
+                        <label for="qrk-participants-event" style="font-weight:600;font-size:13px;">Événement :</label>
+                        <select name="event_id" id="qrk-participants-event" onchange="this.form.submit()" style="min-width:280px;">
+                            <option value="0">— Choisir un événement —</option>
+                            <?php foreach ($events as $event): ?>
+                                <option value="<?php echo (int) $event->id; ?>" <?php selected($selected_id, $event->id); ?>><?php echo esc_html($event->name); ?> (<?php echo esc_html(date('d/m/Y', strtotime($event->date_start))); ?>, <?php echo esc_html(ucfirst($event->status)); ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <noscript><button type="submit" class="button">Afficher</button></noscript>
+                    </form>
+                <?php endif; ?>
+            </div>
+        </div>
+        <?php
+    }
+    
     private function participants_event_selection() {
         if (!$this->database) {
             echo '<div class="wrap"><h1>Erreur</h1><p>Base de données non disponible.</p></div>';
@@ -1633,31 +1676,7 @@ class QR_Kermesse_Admin {
                 <span class="dashicons dashicons-groups"></span>
                 Gestion des participants
             </h1>
-            
-            <div class="qr-kermesse-card">
-                <h2>Sélectionner un événement</h2>
-                <p>Choisissez l'événement pour lequel vous souhaitez gérer les participants :</p>
-                
-                <?php if (empty($events)): ?>
-                    <p><em>Aucun événement trouvé. <a href="<?php echo admin_url('admin.php?page=qr-kermesse-events&action=add'); ?>">Créer un événement</a></em></p>
-                <?php else: ?>
-                    <div class="qr-kermesse-events-grid">
-                        <?php foreach ($events as $event): ?>
-                            <a href="<?php echo admin_url('admin.php?page=' . (($_GET['page'] ?? '') === 'qr-kermesse-validations' ? 'qr-kermesse-validations&tab=participants&embed=validations' : 'qr-kermesse-participants') . '&event_id=' . $event->id); ?>" class="qr-kermesse-event-card">
-                                <h3><?php echo esc_html($event->name); ?></h3>
-                                <p><?php echo esc_html($event->location); ?></p>
-                                <small>
-                                    <?php echo date('d/m/Y', strtotime($event->date_start)); ?> - 
-                                    <?php echo date('d/m/Y', strtotime($event->date_end)); ?>
-                                </small>
-                                <span class="status status-<?php echo esc_attr($event->status); ?>">
-                                    <?php echo ucfirst($event->status); ?>
-                                </span>
-                            </a>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
-            </div>
+            <?php $this->participants_event_selector(0); ?>
         </div>
         <?php
     }
