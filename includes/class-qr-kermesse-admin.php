@@ -3662,9 +3662,10 @@ class QR_Kermesse_Admin {
             }
         }
         
-        $families_url = admin_url('admin.php?page=qr-kermesse-families');
-        
-        // Dossier en cours d'édition : ?edit_family=ID (ou rouvert après une erreur de sauvegarde)
+        // Mode embarqué dans la page Validations (onglet Dossiers) : rester dans les onglets
+        $embed_validations = (($_GET['embed'] ?? '') === 'validations');
+        $self_page_name = $embed_validations ? 'qr-kermesse-validations' : 'qr-kermesse-families';
+        $self_url = admin_url('admin.php?page=' . $self_page_name . ($embed_validations ? '&tab=families&embed=validations' : ''));
         $edit_family = null;
         $open_edit_id = $edit_family_id > 0 ? $edit_family_id : (isset($_GET['edit_family']) ? intval($_GET['edit_family']) : 0);
         if ($open_edit_id > 0) {
@@ -3679,7 +3680,7 @@ class QR_Kermesse_Admin {
         $edit_saved = isset($_GET['edit_saved']) && $_GET['edit_saved'] === '1';
         ?>
         <div class="wrap">
-            <h1>Inscriptions à valider<?php echo $selected_event && $single_event ? ' — ' . esc_html($single_event->name) : ''; ?></h1>
+            <?php if (!$embed_validations): ?><h1>Inscriptions à valider<?php echo $selected_event && $single_event ? ' — ' . esc_html($single_event->name) : ''; ?></h1><?php endif; ?>
             <p>Les dossiers famille déposés via le code d'invitation attendent votre validation.
                L'approbation crée <strong>un seul participant famille</strong> avec un QR code unique pour toute la famille.</p>
             
@@ -3770,7 +3771,7 @@ class QR_Kermesse_Admin {
                         <?php endif; ?>
                         <p>
                             <button type="submit" class="button button-primary">💾 Enregistrer les modifications</button>
-                            <a href="<?php echo esc_url($families_url . ($selected_event ? '&event_id=' . $selected_event : '')); ?>" class="button">Annuler</a>
+                            <a href="<?php echo esc_url($self_url . ($selected_event ? '&event_id=' . $selected_event : '')); ?>" class="button">Annuler</a>
                         </p>
                     </form>
                 </div>
@@ -3797,7 +3798,11 @@ class QR_Kermesse_Admin {
             
             <?php if (!$single_event): ?>
             <form method="get">
-                <input type="hidden" name="page" value="qr-kermesse-families">
+                <input type="hidden" name="page" value="<?php echo esc_attr($self_page_name); ?>">
+                <?php if ($embed_validations): ?>
+                <input type="hidden" name="tab" value="families">
+                <input type="hidden" name="embed" value="validations">
+                <?php endif; ?>
                 <label for="families-event-select"><strong>Événement :</strong></label>
                 <select id="families-event-select" name="event_id" onchange="this.form.submit()">
                     <option value="0">— Choisir un événement —</option>
@@ -3888,7 +3893,7 @@ class QR_Kermesse_Admin {
                             <?php endif; ?>
                         </td>
                         <td>
-                            <a href="<?php echo esc_url($families_url . ($selected_event ? '&event_id=' . $selected_event : '') . '&edit_family=' . $family->id); ?>"
+                            <a href="<?php echo esc_url($self_url . ($selected_event ? '&event_id=' . $selected_event : '') . '&edit_family=' . $family->id); ?>"
                                class="button button-small" style="margin-bottom:4px;<?php echo ($open_edit_id === intval($family->id)) ? 'border-color:#2271b1;color:#2271b1;' : ''; ?>"
                                title="Corriger les adultes, l'email ou les enfants du dossier">✏️ Modifier</a>
                             <?php if ($family->status === 'pending'): ?>

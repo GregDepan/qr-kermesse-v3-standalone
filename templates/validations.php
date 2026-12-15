@@ -60,6 +60,17 @@ if (!function_exists('qrk_validations_status_label')) {
     <?php endforeach; ?>
     <div id="qrk-validations-notices"></div>
 
+    <style>
+    /* Unification visuelle des onglets embarqués (dossiers + quotas) */
+    .qrk-embed-section { background: #fff; border: 1px solid #c3c4c7; border-radius: 8px; padding: 14px 16px; margin: 0 0 16px; }
+    .qrk-embed-section .qrk-embed-title { font-weight: 700; font-size: 12px; color: #135e96; text-transform: uppercase; letter-spacing: .4px; margin: 0 0 10px; }
+    #qrk-validations-content .qr-kermesse-card { border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.04); margin-bottom: 16px; }
+    #qrk-validations-content table.widefat { border: none; box-shadow: none; }
+    #qrk-validations-content .wp-list-table { border: none; }
+    #qrk-validations-content h1, #qrk-validations-content h2.page-title { display: none; }
+    #qrk-validations-content .notice { margin: 0 0 14px; }
+    </style>
+
     <!-- Onglets -->
     <nav class="qrk-tabs" style="display:flex;gap:4px;border-bottom:2px solid #2271b1;margin-bottom:14px;">
         <a class="qrk-tab <?php echo $valid_tab === 'todo' ? 'qrk-tab-active' : ''; ?>"
@@ -225,7 +236,7 @@ if (!function_exists('qrk_validations_status_label')) {
                                     <input type="hidden" name="family_id" value="<?php echo (int) $d->id; ?>">
                                     <button type="submit" class="button button-primary" style="font-size:12px;">✔ Valider</button>
                                 </form>
-                                <a href="<?php echo esc_url(admin_url('admin.php?page=qr-kermesse-families&edit_family=' . $d->id)); ?>" class="button" style="font-size:12px;">✏️ Corriger</a>
+                                <a href="<?php echo esc_url(admin_url('admin.php?page=qr-kermesse-validations&tab=families&embed=validations&event_id=' . intval($d->event_id) . '&edit_family=' . $d->id)); ?>" class="button" style="font-size:12px;">✏️ Corriger</a>
                                 <form method="post" style="display:inline;" onsubmit="return confirm('Rejeter ce dossier famille ?');">
                                     <input type="hidden" name="qr_kermesse_families_nonce" value="<?php echo esc_attr($families_nonce); ?>">
                                     <input type="hidden" name="validations_action" value="reject">
@@ -419,10 +430,16 @@ if (!function_exists('qrk_validations_status_label')) {
         </script>
 
     <?php elseif ($valid_tab === 'families'): ?>
-        <?php ob_start(); $this->families_page(); echo ob_get_clean(); ?>
+        <div id="qrk-validations-content">
+            <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#135e96;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Dossiers famille — liste complète, validation, correction et actions en masse</p>
+            <?php ob_start(); $this->families_page(); echo ob_get_clean(); ?>
+        </div>
 
     <?php elseif ($valid_tab === 'quotas'): ?>
-        <?php include QR_KERMESSE_PATH . 'templates/quota-requests.php'; ?>
+        <div id="qrk-validations-content">
+            <p class="qrk-embed-title" style="font-weight:700;font-size:12px;color:#008a4b;text-transform:uppercase;letter-spacing:.4px;margin:0 0 10px;">Demandes de quota — vue détaillée complète</p>
+            <?php include QR_KERMESSE_PATH . 'templates/quota-requests.php'; ?>
+        </div>
 
     <?php else: /* history */ ?>
         <?php
