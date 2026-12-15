@@ -24,153 +24,69 @@ if (class_exists('QR_Kermesse_Participants')) {
 }
 ?>
 
-<!-- Titre principal de la page (style gestion des événements) -->
-<h1 style="font-size: 2em; font-weight: 700; color: #2c3e50; margin-bottom: 18px; letter-spacing: -1px; display: flex; align-items: center; gap: 10px;">
-    <span class="dashicons dashicons-groups" style="color: #2271b1; font-size: 1.2em;"></span>
-    Participants – <?php echo esc_html($event->name); ?>
-</h1>
-
-<!-- Header compact et professionnel (sans titre principal) -->
-<div style="background: linear-gradient(135deg, #2271b1 0%, #135e96 100%); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
-        <!-- Statistiques -->
-        <div style="flex: 1; min-width: 300px;">
-            <div style="display: flex; gap: 25px; flex-wrap: wrap;">
-                <div style="text-align: center;">
-                    <div style="font-size: 2em; font-weight: bold; margin-bottom: 2px;">
-                        <?php
-                        // Total des invités attendus (somme des guest_quota)
-                        $total_guests_expected = 0;
-                        if (isset(
-                            $participants) && is_array($participants)) {
-                            foreach ($participants as $p) {
-                                $total_guests_expected += isset($p->guest_quota) ? (int)$p->guest_quota : 0;
-                            }
-                        }
-                        echo $total_guests_expected;
-                        ?>
-                    </div>
-                    <div style="font-size: 0.9em; opacity: 0.9;">Invités attendus</div>
-                </div>
-                <div style="text-align: center;">
-                    <div style="font-size: 2em; font-weight: bold; margin-bottom: 2px; color: #4CAF50;">
-                        <?php
-                        // Total invités scannés
-                        $total_guests_scanned = 0;
-                        if (isset($participants) && is_array($participants)) {
-                            foreach ($participants as $p) {
-                                $total_guests_scanned += isset($p->total_guests_scanned) ? (int)$p->total_guests_scanned : 0;
-                            }
-                        }
-                        echo $total_guests_scanned;
-                        ?>
-                    </div>
-                    <div style="font-size: 0.9em; opacity: 0.9;">Invités présents</div>
-                </div>
-                <div style="text-align: center;">
-                    <div style="font-size: 2em; font-weight: bold; margin-bottom: 2px; color: #FF9800;">
-                        <?php
-                        // Total invités non scannés
-                        $total_guests_not_scanned = 0;
-                        if (isset($participants) && is_array($participants)) {
-                            foreach ($participants as $p) {
-                                $quota = isset($p->guest_quota) ? (int)$p->guest_quota : 0;
-                                $scanned = isset($p->total_guests_scanned) ? (int)$p->total_guests_scanned : 0;
-                                $total_guests_not_scanned += max(0, $quota - $scanned);
-                            }
-                        }
-                        echo $total_guests_not_scanned;
-                        ?>
-                    </div>
-                    <div style="font-size: 0.9em; opacity: 0.9;">Invités absents</div>
-                </div>
-                <?php if (isset($stats['total_scans'])): ?>
-                <div style="text-align: center;">
-                    <div style="font-size: 2em; font-weight: bold; margin-bottom: 2px; color: #2196F3;">
-                        <?php echo $stats['total_scans']; ?>
-                    </div>
-                    <div style="font-size: 0.9em; opacity: 0.9;">Scans</div>
-                </div>
-                <?php endif; ?>
-            </div>
-        </div>
-        <!-- Actions rapides -->
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button onclick="showAddParticipantModal()" 
-                    style="background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 8px;" 
-                    onmouseover="this.style.background='rgba(255,255,255,0.3)'" 
-                    onmouseout="this.style.background='rgba(255,255,255,0.2)'">
-                <span class="dashicons dashicons-plus"></span>
-                Ajouter
-            </button>
-            <button onclick="showImportModal()" 
-                    style="background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 8px;" 
-                    onmouseover="this.style.background='rgba(255,255,255,0.3)'" 
-                    onmouseout="this.style.background='rgba(255,255,255,0.2)'">
-                <span class="dashicons dashicons-upload"></span>
-                Import CSV
-            </button>
-            <button onclick="sendSelectedEmails()" 
-                    style="background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; gap: 8px;" 
-                    onmouseover="this.style.background='rgba(255,255,255,0.3)'" 
-                    onmouseout="this.style.background='rgba(255,255,255,0.2)'">
-                <span class="dashicons dashicons-email"></span>
-                Emails
-            </button>
-        </div>
+<div class="qrk-pagehead">
+    <div class="qrk-pagehead-main">
+        <h1 class="qrk-pagehead-title">Suivi participants — <?php echo esc_html($event->name); ?></h1>
+        <p class="qrk-pagehead-sub">Liste, quotas, QR codes et historique des demandes — tout se suit ici</p>
+    </div>
+    <div class="qrk-pagehead-chips">
+        <button class="button button-primary" onclick="showAddParticipantModal()">+ Ajouter un participant</button>
+        <button class="button" onclick="showImportModal()">⬆️ Import CSV</button>
+        <button class="button" onclick="sendSelectedEmails()">✉️ Emails</button>
     </div>
 </div>
 
+<?php
+// Statistiques de l'événement (style unifié)
+$qrk_total_guests = 0; $qrk_total_scanned = 0;
+if (isset($participants) && is_array($participants)) {
+    foreach ($participants as $p) {
+        $qrk_total_guests += isset($p->guest_quota) ? (int)$p->guest_quota : 0;
+        $qrk_total_scanned += isset($p->total_guests_scanned) ? (int)$p->total_guests_scanned : 0;
+    }
+}
+$qrk_total_absent = max(0, $qrk_total_guests - $qrk_total_scanned);
+$qrk_stats_cards = [
+    ['label' => 'Participants', 'value' => is_array($participants) ? count($participants) : 0, 'color' => '#1d2327'],
+    ['label' => 'Invités attendus', 'value' => $qrk_total_guests, 'color' => '#1d2327'],
+    ['label' => 'Invités présents', 'value' => $qrk_total_scanned, 'color' => '#00a32a'],
+    ['label' => 'Invités absents', 'value' => $qrk_total_absent, 'color' => '#dba617'],
+];
+?>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px;" class="qrk-stats-grid">
+    <?php foreach ($qrk_stats_cards as $sc): ?>
+        <div class="qrk-card"><div style="padding:12px 16px;">
+            <div style="font-size:24px;font-weight:700;color:<?php echo $sc['color']; ?>;line-height:1.2;"><?php echo $sc['value']; ?></div>
+            <div style="font-size:12px;color:#646970;margin-top:2px;"><?php echo esc_html($sc['label']); ?></div>
+        </div></div>
+    <?php endforeach; ?>
+</div>
+<style>
+@media (max-width: 960px) { .qrk-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+</style>
+
 <!-- Actions en masse -->
-<div id="bulk-actions-bar" style="display: none; margin-bottom: 12px; background: #f8f9fa; border-radius: 8px; padding: 10px 18px; box-shadow: 0 1px 4px rgba(102,126,234,0.07); align-items: center; gap: 12px;">
-    <span style="font-weight: 600; color: #135e96; margin-right: 10px;">Actions en masse :</span>
-    <button id="bulk-delete-btn" style="background: #e74c3c; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">🗑️ Supprimer</button>
-    <button id="bulk-welcome-btn" style="background: #2271b1; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">✉️ Mail d'accueil</button>
-    <button id="bulk-reminder-btn" style="background: #ff9800; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">⏰ Mail de rappel</button>
-    <button id="bulk-export-pdf-btn" style="background: #28a745; color: white; border: none; border-radius: 6px; padding: 7px 16px; font-weight: 600; cursor: pointer;">📄 Export PDF</button>
-    <span id="bulk-actions-count" style="margin-left: 18px; color: #888; font-size: 13px;"></span>
+<div id="bulk-actions-bar" class="qrk-card" style="display: none; margin-bottom: 16px;">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;flex-wrap:wrap;">
+        <span style="font-weight:600;font-size:13px;">Actions en masse :</span>
+        <button id="bulk-delete-btn" class="button button-small" style="color:#b32d2e;border-color:#b32d2e;">🗑️ Supprimer</button>
+        <button id="bulk-welcome-btn" class="button button-small">✉️ Mail d'accueil</button>
+        <button id="bulk-reminder-btn" class="button button-small">⏰ Mail de rappel</button>
+        <button id="bulk-export-pdf-btn" class="button button-small">📄 Export PDF</button>
+        <span id="bulk-actions-count" style="color:#646970;font-size:13px;"></span>
+    </div>
 </div>
 
 <!-- Tableau des participants -->
-<div style="background: white; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); overflow: hidden;">
-    
-    <!-- Message d'info responsive compact -->
-    <div style="background: #f8f9fa; padding: 12px 20px; border-bottom: 1px solid #e9ecef; font-size: 13px; color: #6c757d; display: none;" id="mobile-info">
-        💡 Faites défiler horizontalement pour voir toutes les colonnes
+<div class="qrk-card">
+
+    <div class="qrk-card-header" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <strong>👥 Liste des participants</strong>
+        <div class="qr-search-box" style="display:flex;align-items:center;">
+            <input type="text" id="participant-search" placeholder="Rechercher un participant…" style="padding:4px 10px;border:1px solid #c3c4c7;border-radius:6px;font-size:13px;min-width:220px;" />
+        </div>
     </div>
 
-    <script>
-    // Afficher le message sur petits écrans
-    if (window.innerWidth < 768) {
-        document.getElementById('mobile-info').style.display = 'block';
-    }
-    </script>
-    <div class="qr-kermesse-card-header">
-        <h3>👥 Liste des participants</h3>
-        <div class="qr-search-box">
-            <input type="text" id="participant-search" placeholder="Rechercher un participant..." />
-        </div>
-    </div>
-    
-    <!-- Légende des statuts d'email compacte -->
-    <div style="margin: 18px 0 10px 0; padding: 12px 16px; background: white; border-radius: 8px; border-left: 4px solid #2271b1; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-        <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap; font-size: 13px;">
-            <span style="font-weight: 600; color: #2c3e50;">📧 Statuts emails :</span>
-            <span style="display: flex; align-items: center; gap: 5px; color: #6c757d;">
-                <span class="dashicons dashicons-email-alt" style="font-size: 16px;"></span>
-                Non envoyé
-            </span>
-            <span style="display: flex; align-items: center; gap: 5px; color: #28a745;">
-                <span class="dashicons dashicons-email-alt" style="font-size: 16px;"></span>
-                Envoyé
-            </span>
-            <span style="display: flex; align-items: center; gap: 5px; color: #dc3545;">
-                <span class="dashicons dashicons-email-alt" style="font-size: 16px;"></span>
-                Erreur
-            </span>
-        </div>
-    </div>
-    
     <?php if (empty($participants)): ?>
         <div class="qr-empty-state">
             <span class="dashicons dashicons-groups"></span>
