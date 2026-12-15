@@ -3286,6 +3286,7 @@ class QR_Kermesse_Admin {
         $messages = [];
         $warnings = [];
         $errors = [];
+        $edit_family_id = 0;
         
         // Traitement des actions POST
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -3330,6 +3331,25 @@ class QR_Kermesse_Admin {
                         $errors[] = $result->get_error_message();
                     } else {
                         $messages[] = 'Modifications proposées rejetées. Les données approuvées restent inchangées et aucun email n\'a été envoyé.';
+                    }
+                } elseif ($action === 'edit_save') {
+                    $result = $this->edit_family($family_id, $_POST);
+                    if (is_wp_error($result)) {
+                        $errors[] = $result->get_error_message();
+                        $edit_family_id = $family_id; // rouvrir le formulaire avec le message
+                    } else {
+                        // Succès : notice en page (le redirect PRG est impossible dans une page admin WP, headers déjà envoyés)
+                        $msg = 'Dossier famille mis à jour. Nouveau total : ' . intval($result['total']) . ' personnes.';
+                        if ($result['status'] === 'approved') {
+                            $msg .= $result['participant_updated']
+                                ? ' Le participant famille (QR code) a été synchronisé.'
+                                : ' ATTENTION : le participant famille lié n\'a pas pu être synchronisé — vérifiez son quota.';
+                            if (!empty($result['email_changed'])) {
+                                $msg .= ' L\'email a changé : pensez à renvoyer le QR code depuis la liste des participants.';
+                            }
+                        }
+                        $messages[] = $msg;
+                        unset($_GET['edit_family']); // fermer le formulaire
                     }
                 } elseif ($action === 'delete') {
                     $result = $this->delete_family($family_id);
@@ -3432,6 +3452,20 @@ class QR_Kermesse_Admin {
         }
         
         $families_url = admin_url('admin.php?page=qr-kermesse-families');
+        
+        // Dossier en cours d'édition : ?edit_family=ID (ou rouvert après une erreur de sauvegarde)
+        $edit_family = null;
+        $open_edit_id = $edit_family_id > 0 ? $edit_family_id : (isset($_GET['edit_family']) ? intval($_GET['edit_family']) : 0);
+        if ($open_edit_id > 0) {
+            $edit_family = $database->get_row(
+                "SELECT * FROM {$database->get_table_name('families')} WHERE id = %d",
+                [$open_edit_id]
+            );
+            if ($edit_family && $selected_event && intval($edit_family->event_id) !== $selected_event) {
+                $edit_family = null; // pas le bon événement
+            }
+        }
+        $edit_saved = isset($_GET['edit_saved']) && $_GET['edit_saved'] === '1';
         ?>
         <div class="wrap">
             <h1>Inscriptions à valider<?php echo $selected_event && $single_event ? ' — ' . esc_html($single_event->name) : ''; ?></h1>
@@ -3447,6 +3481,108 @@ class QR_Kermesse_Admin {
             <?php foreach ($errors as $err): ?>
                 <div class="notice notice-error is-dismissible"><p><?php echo esc_html($err); ?></p></div>
             <?php endforeach; ?>
+            <?php if ($edit_saved): ?>
+                <div class="notice notice-success is-dismissible"><p><strong>✅ Dossier famille mis à jour.</strong></p></div>
+            <?php endif; ?>
+            
+            <?php if ($edit_family): ?>
+                <?php
+                if (!isset($edit_family->children)) {
+                    $edit_family->children = $database->get_results(
+                        "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d ORDER BY id ASC",
+                        [$edit_family->id]
+                    );
+                }
+                if (!isset($edit_family->guests)) {
+                    $edit_family->guests = $database->get_results(
+                        "SELECT * FROM {$database->get_table_name('family_guests')} WHERE family_id = %d ORDER BY id ASC",
+                        [$edit_family->id]
+                    );
+                }
+                $status_labels = ['pending' => 'En attente', 'approved' => 'Approuvée', 'rejected' => 'Rejetée'];
+                ?>
+                <div class="card" id="qrk-edit-family-card" style="max-width:900px;padding:8px 16px;margin-bottom:16px;">
+                    <h2 style="margin-top:8px;">✏️ Modifier le dossier — <?php echo esc_html($edit_family->adult1_first_name . ' ' . $edit_family->adult1_last_name); ?>
+                        <span style="font-size:0.6em;vertical-align:middle;background:#eef;color:#224;padding:2px 8px;border-radius:4px;"><?php echo esc_html($status_labels[$edit_family->status] ?? $edit_family->status); ?></span>
+                    </h2>
+                    <p class="description">Corrigez les informations du dossier. <?php if ($edit_family->status === 'approved'): ?>Le participant famille et son QR code sont synchronisés (nombre de personnes).<?php endif; ?> Les invités nommés ne sont pas modifiés ici.</p>
+                    <form method="post">
+                        <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
+                        <input type="hidden" name="families_action" value="edit_save">
+                        <input type="hidden" name="family_id" value="<?php echo esc_attr($edit_family->id); ?>">
+                        <table class="form-table">
+                            <tr>
+                                <th><label for="qrk-ed-email">Email adulte 1 (titulaire)</label></th>
+                                <td><input type="email" id="qrk-ed-email" name="email" value="<?php echo esc_attr($edit_family->email); ?>" class="regular-text">
+                                    <?php if ($edit_family->status === 'approved'): ?><p class="description">Si vous changez l'email, le participant famille est mis à jour — pensez à renvoyer le QR code depuis la liste des participants.</p><?php endif; ?></td>
+                            </tr>
+                            <tr>
+                                <th><label>Adulte 1</label></th>
+                                <td>
+                                    <input type="text" name="adult1_first_name" value="<?php echo esc_attr($edit_family->adult1_first_name); ?>" placeholder="Prénom" class="regular-text" style="width:180px;">
+                                    <input type="text" name="adult1_last_name" value="<?php echo esc_attr($edit_family->adult1_last_name); ?>" placeholder="Nom" class="regular-text" style="width:180px;">
+                                </td>
+                            </tr>
+                            <tr>
+                                <th><label for="qrk-ed-a2f">Adulte 2 (facultatif)</label></th>
+                                <td>
+                                    <input type="text" id="qrk-ed-a2f" name="adult2_first_name" value="<?php echo esc_attr($edit_family->adult2_first_name ?? ''); ?>" placeholder="Prénom" class="regular-text" style="width:180px;">
+                                    <input type="text" name="adult2_last_name" value="<?php echo esc_attr($edit_family->adult2_last_name ?? ''); ?>" placeholder="Nom" class="regular-text" style="width:180px;">
+                                    <input type="email" name="adult2_email" value="<?php echo esc_attr($edit_family->adult2_email ?? ''); ?>" placeholder="Email" class="regular-text">
+                                    <p class="description">L'email de l'adulte 2 est obligatoire si vous le renseignez — il recevra le mail QR à la validation.</p>
+                                </td>
+                            </tr>
+                        </table>
+                        <h3 style="margin-bottom:4px;">Enfants du dossier</h3>
+                        <div id="qrk-children-rows">
+                            <?php foreach (($edit_family->children ?: []) as $child): ?>
+                                <div class="qrk-child-row" style="margin-bottom:6px;">
+                                    <input type="text" name="child_first[]" value="<?php echo esc_attr($child->first_name); ?>" placeholder="Prénom" style="width:160px;">
+                                    <input type="text" name="child_last[]" value="<?php echo esc_attr($child->last_name); ?>" placeholder="Nom" style="width:160px;">
+                                    <input type="text" name="child_class[]" value="<?php echo esc_attr($child->class_name ?? ''); ?>" placeholder="Classe (facultatif)" style="width:160px;">
+                                    <button type="button" class="button button-small button-link-delete" onclick="this.closest('.qrk-child-row').remove();">Retirer</button>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <p>
+                            <button type="button" class="button button-small" id="qrk-add-child">＋ Ajouter un enfant</button>
+                            <span class="description" style="display:inline-block;margin-left:8px;">Maximum 10 — les lignes vides sont ignorées.</span>
+                        </p>
+                        <?php if (!empty($edit_family->guests)): ?>
+                            <p class="description"><strong>Invités nommés (inchangés) :</strong>
+                                <?php
+                                $glabels = [];
+                                foreach ($edit_family->guests as $g) { $glabels[] = esc_html($g->first_name . ' ' . $g->last_name); }
+                                echo implode(', ', $glabels);
+                                ?>
+                            </p>
+                        <?php endif; ?>
+                        <p>
+                            <button type="submit" class="button button-primary">💾 Enregistrer les modifications</button>
+                            <a href="<?php echo esc_url($families_url . ($selected_event ? '&event_id=' . $selected_event : '')); ?>" class="button">Annuler</a>
+                        </p>
+                    </form>
+                </div>
+                <script>
+                (function() {
+                    var container = document.getElementById('qrk-children-rows');
+                    var addBtn = document.getElementById('qrk-add-child');
+                    if (addBtn && container) {
+                        addBtn.addEventListener('click', function() {
+                            if (container.querySelectorAll('.qrk-child-row').length >= 10) { alert('Maximum 10 enfants par dossier.'); return; }
+                            var div = document.createElement('div');
+                            div.className = 'qrk-child-row';
+                            div.style.marginBottom = '6px';
+                            div.innerHTML = '<input type="text" name="child_first[]" value="" placeholder="Prénom" style="width:160px;"> ' +
+                                '<input type="text" name="child_last[]" value="" placeholder="Nom" style="width:160px;"> ' +
+                                '<input type="text" name="child_class[]" value="" placeholder="Classe (facultatif)" style="width:160px;"> ' +
+                                '<button type="button" class="button button-small button-link-delete" onclick="this.closest(\'.qrk-child-row\').remove();">Retirer</button>';
+                            container.appendChild(div);
+                        });
+                    }
+                })();
+                </script>
+            <?php endif; ?>
             
             <?php if (!$single_event): ?>
             <form method="get">
@@ -3541,6 +3677,9 @@ class QR_Kermesse_Admin {
                             <?php endif; ?>
                         </td>
                         <td>
+                            <a href="<?php echo esc_url($families_url . ($selected_event ? '&event_id=' . $selected_event : '') . '&edit_family=' . $family->id); ?>"
+                               class="button button-small" style="margin-bottom:4px;<?php echo ($open_edit_id === intval($family->id)) ? 'border-color:#2271b1;color:#2271b1;' : ''; ?>"
+                               title="Corriger les adultes, l'email ou les enfants du dossier">✏️ Modifier</a>
                             <?php if ($family->status === 'pending'): ?>
                                 <form method="post" style="display:inline;" onsubmit="return confirm('Approuver ce dossier famille et créer le participant avec son QR code ?');">
                                     <?php wp_nonce_field('qr_kermesse_families', 'qr_kermesse_families_nonce'); ?>
@@ -4036,6 +4175,171 @@ class QR_Kermesse_Admin {
         );
         
         return ['total' => $total, 'participant_updated' => $participant_updated];
+    }
+    
+    /**
+     * Éditer un dossier famille (admin) : adultes + email + enfants.
+     * Les invités nommés ne sont pas modifiés ici (ils ne changent pas).
+     * Si le dossier est approuvé, le participant famille lié est synchronisé
+     * (nom, prénom adulte 1, email, guest_quota recalculé).
+     * Retourne ['total' => int, 'participant_updated' => bool, 'email_changed' => bool] ou WP_Error.
+     */
+    public function edit_family($family_id, $post_data) {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('forbidden', 'Permissions insuffisantes');
+        }
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $family = $database->get_row(
+            "SELECT * FROM {$database->get_table_name('families')} WHERE id = %d",
+            [$family_id]
+        );
+        if (!$family) {
+            return new WP_Error('not_found', 'Dossier famille introuvable');
+        }
+        
+        if (!empty($family->pending_changes)) {
+            return new WP_Error('proposal_pending',
+                'Une modification proposée par la famille est en attente de décision : appliquez-la ou rejetez-la d\'abord, puis éditez le dossier.');
+        }
+        
+        // Adulte 1 obligatoire
+        $adult1_first = sanitize_text_field(trim((string) ($post_data['adult1_first_name'] ?? '')));
+        $adult1_last = sanitize_text_field(trim((string) ($post_data['adult1_last_name'] ?? '')));
+        if ($adult1_first === '' || $adult1_last === '') {
+            return new WP_Error('invalid_adult1', 'Le prénom et le nom de l\'adulte 1 sont obligatoires.');
+        }
+        
+        // Adulte 2 : facultatif, email obligatoire dès qu'un nom est saisi
+        $adult2_first = sanitize_text_field(trim((string) ($post_data['adult2_first_name'] ?? '')));
+        $adult2_last = sanitize_text_field(trim((string) ($post_data['adult2_last_name'] ?? '')));
+        $adult2_email = sanitize_email(trim((string) ($post_data['adult2_email'] ?? '')));
+        $has_adult2 = ($adult2_first !== '' || $adult2_last !== '');
+        if ($has_adult2 && $adult2_email === '') {
+            return new WP_Error('adult2_email_missing', 'L\'email de l\'adulte 2 est obligatoire dès qu\'il est renseigné.');
+        }
+        if ($adult2_email !== '' && !is_email($adult2_email)) {
+            return new WP_Error('adult2_email_invalid', 'L\'email de l\'adulte 2 n\'est pas valide.');
+        }
+        if (!$has_adult2) {
+            $adult2_first = '';
+            $adult2_last = '';
+        }
+        
+        // Email adulte 1 (titulaire) obligatoire + valide
+        $email = sanitize_email(trim((string) ($post_data['email'] ?? '')));
+        if ($email === '' || !is_email($email)) {
+            return new WP_Error('invalid_email', 'L\'email de l\'adulte 1 est obligatoire et doit être valide.');
+        }
+        $email_changed = strcasecmp($email, (string) $family->email) !== 0;
+        
+        // Enfants : prénom/nom obligatoires (l'un des deux au minimum, classe facultative), max 10
+        $children = [];
+        $c_firsts = (array) ($post_data['child_first'] ?? []);
+        $c_lasts = (array) ($post_data['child_last'] ?? []);
+        $c_classes = (array) ($post_data['child_class'] ?? []);
+        $count = max(count($c_firsts), count($c_lasts), count($c_classes));
+        for ($i = 0; $i < $count; $i++) {
+            $first = sanitize_text_field(trim((string) ($c_firsts[$i] ?? '')));
+            $last = sanitize_text_field(trim((string) ($c_lasts[$i] ?? '')));
+            $class = sanitize_text_field(trim((string) ($c_classes[$i] ?? '')));
+            if ($first === '' && $last === '') {
+                continue; // ligne vide ignorée
+            }
+            if (count($children) >= 10) {
+                return new WP_Error('too_many_children', 'Maximum 10 enfants par dossier.');
+            }
+            $children[] = [
+                'first_name' => $first,
+                'last_name' => $last,
+                'class_name' => $class,
+            ];
+        }
+        if (count($children) < 1) {
+            return new WP_Error('no_children', 'Le dossier doit comporter au moins un enfant (prénom ou nom).');
+        }
+        
+        // Unicité email : refus si l'email devient celui d'un AUTRE participant de l'événement
+        if ($email_changed) {
+            $other = $database->get_row(
+                "SELECT id FROM {$database->get_table_name('participants')}
+                 WHERE event_id = %d AND email = %s AND id <> %d LIMIT 1",
+                [$family->event_id, $email, intval($family->participant_id ?: -1)]
+            );
+            if ($other) {
+                return new WP_Error('email_taken',
+                    'Cet email est déjà utilisé par un autre participant de cet événement.');
+            }
+        }
+        
+        // Mise à jour du dossier
+        $database->update('families', [
+            'email' => $email,
+            'adult1_first_name' => $adult1_first,
+            'adult1_last_name' => $adult1_last,
+            'adult2_first_name' => $adult2_first !== '' ? $adult2_first : null,
+            'adult2_last_name' => $adult2_last !== '' ? $adult2_last : null,
+            'adult2_email' => $adult2_email !== '' ? $adult2_email : null,
+            'updated_at' => current_time('mysql'),
+        ], ['id' => $family->id]);
+        
+        // Remplacer les enfants en bloc (suppression + réinsertion)
+        $database->delete('family_children', ['family_id' => $family->id]);
+        foreach ($children as $child) {
+            $database->insert('family_children', [
+                'family_id' => $family->id,
+                'first_name' => $child['first_name'],
+                'last_name' => $child['last_name'],
+                'class_name' => $child['class_name'],
+                'created_at' => current_time('mysql'),
+            ]);
+        }
+        
+        // Invités nommés inchangés (rechargés pour le calcul du total)
+        $guests = $database->get_results(
+            "SELECT * FROM {$database->get_table_name('family_guests')} WHERE family_id = %d",
+            [$family->id]
+        );
+        $event = $database->get_row(
+            "SELECT family_guests_enabled FROM {$database->get_table_name('events')} WHERE id = %d",
+            [$family->event_id]
+        );
+        $guests_enabled = !empty($event->family_guests_enabled);
+        $adults = $has_adult2 ? 2 : 1;
+        $total = $adults + count($children) + ($guests_enabled ? count($guests) : 0);
+        
+        // Synchroniser le participant famille si le dossier est approuvé
+        $participant_updated = false;
+        if ($family->status === 'approved' && !empty($family->participant_id)) {
+            $p_columns = $database->get_results("SHOW COLUMNS FROM {$database->get_table_name('participants')}");
+            $p_names = wp_list_pluck($p_columns, 'Field');
+            $pupd = [];
+            if (in_array('name', $p_names, true)) {
+                $pupd['name'] = 'FAMILLE ' . $adult1_last;
+            }
+            if (in_array('first_name', $p_names, true)) {
+                $pupd['first_name'] = $adult1_first;
+            }
+            if (in_array('guest_quota', $p_names, true)) {
+                $pupd['guest_quota'] = $total;
+            }
+            if ($email_changed && in_array('email', $p_names, true)) {
+                $pupd['email'] = $email;
+            }
+            if (in_array('updated_at', $p_names, true)) {
+                $pupd['updated_at'] = current_time('mysql');
+            }
+            if (!empty($pupd)) {
+                $participant_updated = $database->update('participants', $pupd, ['id' => intval($family->participant_id)]) !== false;
+            }
+        }
+        
+        return [
+            'total' => $total,
+            'participant_updated' => $participant_updated,
+            'email_changed' => $email_changed,
+            'status' => $family->status,
+        ];
     }
     
     /**
