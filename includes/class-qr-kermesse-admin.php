@@ -1554,7 +1554,18 @@ class QR_Kermesse_Admin {
      */
     public function participants_page() {
         // Récupérer l'événement sélectionné
-        $event_id = $_GET['event_id'] ?? 0;
+        $event_id = intval($_GET['event_id'] ?? 0);
+        
+        if (!$event_id) {
+            // Auto-sélection comme les autres pages : un seul événement en cours
+            // (actif ou brouillon — les terminés ne comptent pas) → on y va direct
+            $open_events = $this->database->get_results(
+                "SELECT id FROM {$this->database->get_table_name('events')} WHERE status IN ('draft', 'active') LIMIT 2"
+            );
+            if (is_countable($open_events) && count($open_events) === 1) {
+                $event_id = intval($open_events[0]->id);
+            }
+        }
         
         if (!$event_id) {
             // Afficher la sélection d'événement
