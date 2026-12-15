@@ -1301,6 +1301,25 @@ class QR_Kermesse_Admin {
         }
         
         if ($result !== false && $new_event_id) {
+            // Reprendre les participants d'un événement précédent (création uniquement)
+            $copied_notice = '';
+            if ($event_id === 0) {
+                $source_event_id = intval($_POST['source_event_id'] ?? 0);
+                if ($source_event_id > 0 && $source_event_id !== $new_event_id) {
+                    $copy_result = $this->copy_participants($source_event_id, $new_event_id);
+                    if (is_wp_error($copy_result)) {
+                        $copied_notice = '&copy_error=' . rawurlencode($copy_result->get_error_message());
+                    } else {
+                        $copied_notice = '&copied=' . intval($copy_result['copied'])
+                            . '&copied_families=' . intval($copy_result['families'])
+                            . '&copied_failed=' . intval($copy_result['failed']);
+                        if ($copy_result['failed'] > 0) {
+                            $copied_notice .= '&copy_error=' . rawurlencode($copy_result['failed'] . ' participant(s) n\'ont pas pu être copiés (email déjà présent dans le nouvel événement ?). Détail dans le journal.');
+                        }
+                    }
+                }
+            }
+            
             // Enregistrer les champs obligatoires
             $required_fields = isset($_POST['required_fields']) ? (array)$_POST['required_fields'] : [];
             if (!in_array('email', $required_fields)) {
@@ -1317,9 +1336,14 @@ class QR_Kermesse_Admin {
 
             // Redirection
             if ($is_ajax) {
-                return ['updated' => ($event_id > 0), 'created' => !($event_id > 0)];
+                $ret = ['updated' => ($event_id > 0), 'created' => !($event_id > 0)];
+                if ($copied_notice !== '') {
+                    parse_str(ltrim($copied_notice, '&'), $copy_params);
+                    $ret['copied'] = $copy_params;
+                }
+                return $ret;
             } else {
-                $redirect_url = admin_url('admin.php?page=qr-kermesse-events&' . ($event_id > 0 ? 'updated=1' : 'created=1'));
+                $redirect_url = admin_url('admin.php?page=qr-kermesse-events&' . ($event_id > 0 ? 'updated=1' : 'created=1')) . $copied_notice;
                 wp_redirect($redirect_url);
                 exit;
             }
@@ -4340,6 +4364,161 @@ class QR_Kermesse_Admin {
             'email_changed' => $email_changed,
             'status' => $family->status,
         ];
+    }
+    
+    /**
+     * Copier les participants (et dossiers famille) d'un événement vers un autre :
+     * réutiliser une liste d'inscrits pour un événement ultérieur, tout en laissant
+     * l'inscription du nouvel événement ouverte. Nouveaux QR codes et tokens de
+     * modification, emails marqués à renvoyer (email_sent=0).
+     * Retourne ['copied' => int, 'failed' => int, 'families' => int] ou WP_Error.
+     */
+    public function copy_participants($source_event_id, $target_event_id) {
+        if (!current_user_can('manage_options')) {
+            return new WP_Error('forbidden', 'Permissions insuffisantes');
+        }
+        $database = QR_Kermesse_Database::get_instance();
+        
+        $source_event = $database->get_row(
+            "SELECT id, name FROM {$database->get_table_name('events')} WHERE id = %d",
+            [$source_event_id]
+        );
+        if (!$source_event) {
+            return new WP_Error('not_found', 'Événement source introuvable.');
+        }
+        if (intval($source_event_id) === intval($target_event_id)) {
+            return new WP_Error('same_event', 'Impossible de reprendre les participants du même événement.');
+        }
+        
+        $rows = $database->get_results(
+            "SELECT * FROM {$database->get_table_name('participants')} WHERE event_id = %d ORDER BY id ASC",
+            [$source_event_id]
+        );
+        if (empty($rows)) {
+            return new WP_Error('no_participants', 'L\'événement source n\'a aucun participant.');
+        }
+        
+        // Colonnes réellement présentes (site partiellement migré = insert tolérant)
+        $p_columns = $database->get_results("SHOW COLUMNS FROM {$database->get_table_name('participants')}");
+        $p_names = wp_list_pluck($p_columns, 'Field');
+        // Champs à réinitialiser pour le nouvel événement
+        $reset_keys = ['id', 'event_id', 'qr_code', 'modification_token', 'token_expires_at',
+                       'email_sent', 'email_sent_at', 'checked_in_at', 'created_at', 'updated_at',
+                       'email_bounce_count', 'last_email_attempt'];
+        
+        $security = QR_Kermesse_Security::get_instance();
+        $copied = 0;
+        $failed = 0;
+        $families_copied = 0;
+        
+        foreach ($rows as $p) {
+            $data = (array) $p;
+            foreach ($reset_keys as $k) {
+                unset($data[$k]);
+            }
+            // Garder uniquement les colonnes existantes
+            foreach ($data as $k => $v) {
+                if (!in_array($k, $p_names, true)) {
+                    unset($data[$k]);
+                }
+            }
+            $data['event_id'] = $target_event_id;
+            $data['qr_code'] = $security->generate_unique_qr_code('QRK', 10);
+            $data['created_at'] = current_time('mysql');
+            $data['updated_at'] = current_time('mysql');
+            
+            $new_pid = $database->insert('participants', $data);
+            if (!$new_pid) {
+                $failed++;
+                error_log('QR Kermesse: copie participant échouée (' . ($p->email ?? '?') . ') événement ' . $source_event_id . ' → ' . $target_event_id);
+                continue;
+            }
+            $copied++;
+            
+            // Token de modification : 1 an, comme à l'approbation d'un dossier
+            if (in_array('modification_token', $p_names, true)) {
+                $database->update('participants', [
+                    'modification_token' => wp_generate_password(32, false),
+                    'token_expires_at' => date('Y-m-d H:i:s', strtotime('+1 year')),
+                ], ['id' => $new_pid]);
+            }
+            
+            // Dossier famille lié (participants auto-inscrits) : familles + enfants + invités
+            if (($p->source ?? '') === 'self_family') {
+                $family = $database->get_row(
+                    "SELECT * FROM {$database->get_table_name('families')}
+                     WHERE event_id = %d AND participant_id = %d ORDER BY id ASC LIMIT 1",
+                    [$source_event_id, $p->id]
+                );
+                if (!$family) {
+                    $family = $database->get_row(
+                        "SELECT * FROM {$database->get_table_name('families')}
+                         WHERE event_id = %d AND email = %s ORDER BY id ASC LIMIT 1",
+                        [$source_event_id, $p->email]
+                    );
+                }
+                if ($family) {
+                    $f_columns = $database->get_results("SHOW COLUMNS FROM {$database->get_table_name('families')}");
+                    $f_names = wp_list_pluck($f_columns, 'Field');
+                    $f_meta = [];
+                    foreach ($f_columns as $fc) {
+                        if ($fc->Field === 'code_id') {
+                            $f_meta['code_nullable'] = ($fc->Null === 'YES' || $fc->Default !== null);
+                        }
+                    }
+                    $fdata = (array) $family;
+                    foreach (['id', 'event_id', 'participant_id', 'pending_changes', 'pending_changes_at', 'created_at', 'updated_at', 'decided_at'] as $k) {
+                        unset($fdata[$k]);
+                    }
+                    if (!$f_meta['code_nullable']) {
+                        $fdata['code_id'] = 0; // colonne NOT NULL sans défaut : 0 = sans code (dossier repris)
+                    } else {
+                        $fdata['code_id'] = null;
+                    }
+                    foreach ($fdata as $k => $v) {
+                        if (!in_array($k, $f_names, true)) {
+                            unset($fdata[$k]);
+                        }
+                    }
+                    $fdata['event_id'] = $target_event_id;
+                    $fdata['participant_id'] = $new_pid;
+                    $fdata['status'] = 'approved';
+                    $fdata['created_at'] = current_time('mysql');
+                    $fdata['updated_at'] = current_time('mysql');
+                    $new_fid = $database->insert('families', $fdata);
+                    if ($new_fid) {
+                        $families_copied++;
+                        foreach ($database->get_results(
+                            "SELECT * FROM {$database->get_table_name('family_children')} WHERE family_id = %d",
+                            [$family->id]
+                        ) as $child) {
+                            $database->insert('family_children', [
+                                'family_id' => $new_fid,
+                                'first_name' => $child->first_name,
+                                'last_name' => $child->last_name,
+                                'class_name' => $child->class_name,
+                                'created_at' => current_time('mysql'),
+                            ]);
+                        }
+                        foreach ($database->get_results(
+                            "SELECT * FROM {$database->get_table_name('family_guests')} WHERE family_id = %d",
+                            [$family->id]
+                        ) as $guest) {
+                            $database->insert('family_guests', [
+                                'family_id' => $new_fid,
+                                'first_name' => $guest->first_name,
+                                'last_name' => $guest->last_name,
+                                'created_at' => current_time('mysql'),
+                            ]);
+                        }
+                    } else {
+                        error_log('QR Kermesse: copie dossier famille échouée (participant #' . $new_pid . ')');
+                    }
+                }
+            }
+        }
+        
+        return ['copied' => $copied, 'failed' => $failed, 'families' => $families_copied];
     }
     
     /**

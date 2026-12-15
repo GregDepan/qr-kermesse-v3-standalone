@@ -12,7 +12,16 @@ if (!defined('ABSPATH')) {
 
 // Afficher les messages de succès/erreur
 if (isset($_GET['created'])) {
-    echo '<div class="notice notice-success is-dismissible"><p><strong>🎉 Événement créé avec succès !</strong> Vous pouvez maintenant ajouter des participants.</p></div>';
+    $copied_msg = '';
+    if (isset($_GET['copied']) && intval($_GET['copied']) > 0) {
+        $copied_msg = '<p><strong>📋 ' . intval($_GET['copied']) . ' participant(s) repris'
+            . (isset($_GET['copied_families']) && intval($_GET['copied_families']) > 0 ? ' (dont ' . intval($_GET['copied_families']) . ' dossier(s) famille)' : '')
+            . ' :</strong> nouveaux QR codes générés, emails à renvoyer depuis la liste des participants. L\'inscription reste ouverte.</p>';
+    }
+    if (isset($_GET['copy_error']) && $_GET['copy_error'] !== '') {
+        echo '<div class="notice notice-warning is-dismissible"><p><strong>⚠️ ' . esc_html(sanitize_text_field($_GET['copy_error'])) . '</strong></p></div>';
+    }
+    echo '<div class="notice notice-success is-dismissible"><p><strong>🎉 Événement créé avec succès !</strong> Vous pouvez maintenant ajouter des participants.</p>' . $copied_msg . '</div>';
 }
 if (isset($_GET['updated'])) {
     echo '<div class="notice notice-success is-dismissible"><p><strong>✅ Événement mis à jour avec succès !</strong></p></div>';

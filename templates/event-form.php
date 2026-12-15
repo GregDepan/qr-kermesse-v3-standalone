@@ -61,6 +61,28 @@ $page_title = $is_edit ? 'Modifier l\'événement' : 'Créer un événement';
     </div>
 
     <form method="post" id="event-form" class="qr-kermesse-event-form">
+        <?php if (!$is_edit): ?>
+            <?php
+            $copy_source_events = [];
+            if (isset($this) && $this->database) {
+                $copy_source_events = $this->database->get_results(
+                    "SELECT id, name, date_start FROM {$this->database->get_table_name('events')} ORDER BY id DESC LIMIT 100"
+                );
+            }
+            ?>
+            <div class="qr-kermesse-form-group qr-kermesse-col-full" style="background:#f0f6fc;border:1px solid #c3d9f2;border-radius:6px;padding:10px 14px;">
+                <label for="source_event_id"><strong>📋 Reprendre les participants d'un événement précédent</strong></label><br>
+                <select name="source_event_id" id="source_event_id" class="qr-kermesse-select" style="margin-top:4px;">
+                    <option value="0">— Non : démarrer avec une liste vide —</option>
+                    <?php foreach ($copy_source_events as $pe): ?>
+                        <option value="<?php echo esc_attr($pe->id); ?>">
+                            #<?php echo esc_html($pe->id); ?> — <?php echo esc_html($pe->name); ?><?php echo !empty($pe->date_start) ? ' (' . esc_html(mysql2date('d/m/Y', $pe->date_start)) . ')' : ''; ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="description" style="margin-top:6px;">Copie les inscrits de l'événement choisi dans le nouvel événement : mêmes personnes et quotas, <strong>nouveaux QR codes</strong>, emails de QR à renvoyer. L'inscription du nouvel événement reste ouverte. Disponible uniquement à la création.</p>
+            </div>
+        <?php endif; ?>
         <!-- Section informations générales -->
         <div class="qr-kermesse-form-section">
             <div class="qr-kermesse-section-header">
