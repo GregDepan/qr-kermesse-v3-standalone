@@ -320,9 +320,9 @@ $qrk_stats_cards = [
                 
                 <div style="margin-bottom: 18px;">
                     <label style="display: block; margin-bottom: 6px; font-weight: 600; color: #2c3e50; font-size: 13px;">
-                        Email <span style="color: #e74c3c; font-weight: bold;">*</span>
+                        Email <span style="color:#787c82;font-weight:normal;">(facultatif — utile pour recevoir le QR code par mail)</span>
                     </label>
-                    <input type="email" id="participant-email" name="email" required placeholder="exemple@email.com"
+                    <input type="email" id="participant-email" name="email" placeholder="exemple@email.com — laisser vide si pas d'adresse"
                            style="width: 100%; padding: 10px 14px; border: 1.5px solid #e1e8ed; border-radius: 8px; font-size: 14px; transition: all 0.2s ease; background: white; color: #2c3e50; box-sizing: border-box;">
                 </div>
                 
@@ -481,7 +481,7 @@ $qrk_stats_cards = [
 <script>
 // Téléchargement d'un exemple de CSV
 function downloadTemplate() {
-    const csv = 'Email,Nom,Prénom,Téléphone,Quota invités\nexemple@email.com,Dupont,Jean,0600000000,2';
+    const csv = 'Nom,Prénom,Email,Téléphone,Quota invités\nDupont,Jean,exemple@email.com,0600000000,2\nMartin,Léa,,0601000000,3';
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

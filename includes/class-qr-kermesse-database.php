@@ -116,7 +116,7 @@ class QR_Kermesse_Database {
             event_id int(11) NOT NULL,
             name varchar(255) NOT NULL,
             first_name varchar(255),
-            email varchar(255) NOT NULL,
+            email varchar(255) NULL,
             phone varchar(50),
             address text,
             postal_code varchar(10),
@@ -765,6 +765,17 @@ class QR_Kermesse_Database {
             }
 
             update_option('qr_kermesse_db_version', '3.4.3');
+        }
+
+        // Migration 3.5.0 : email facultatif sur les participants (entrées sans adresse mail)
+        // La contrainte UNIQUE (event_id, email) accepte plusieurs NULL — les participants
+        // sans email peuvent donc coexister dans le même événement.
+        if (version_compare($current_version, '3.5.0', '<')) {
+            $email_row_350 = $this->wpdb->get_row("SHOW COLUMNS FROM {$this->tables['participants']} WHERE Field = 'email'");
+            if ($email_row_350 && $email_row_350->Null !== 'YES') {
+                $this->wpdb->query("ALTER TABLE {$this->tables['participants']} MODIFY email varchar(255) NULL");
+            }
+            update_option('qr_kermesse_db_version', '3.5.0');
         }
     }
 

@@ -2,6 +2,19 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.49] - 2026-12-16
+
+### Ajouté
+- **Email facultatif pour les participants** (entrée le jour J sans adresse mail) :
+  - Import CSV : la colonne Email devient **optionnelle** — les lignes sans email sont
+    importées (email NULL en base, la contrainte UNIQUE (event_id, email) accepte plusieurs
+    NULL) ; la colonne Nom devient le minimum requis.
+  - Ajout manuel d'un participant : champ Email facultatif (plus de `required`).
+  - Migration base 3.5.0 : colonne `email` de `participants` passée en nullable
+    (exécutée à l'ouverture de la page Dossiers/Validations).
+  - Scanner : recherche par nom inchangée, affichage « sans email » à la place de « null » ;
+    décompte d'invités identique (il s'appuie sur le QR, généré même sans email).
+
 ## [3.0.48] - 2026-12-15
 
 ### Ajouté

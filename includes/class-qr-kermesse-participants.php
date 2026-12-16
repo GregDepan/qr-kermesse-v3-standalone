@@ -66,8 +66,11 @@ class QR_Kermesse_Participants {
         }
         
         // Récupérer les champs obligatoires pour l'événement et valider
+        // (l'import CSV peut passer 'email_optional' => true pour importer sans adresse mail)
+        $email_optional = !empty($data['email_optional']) || empty($participant_data['email']);
         $required_fields = $this->get_required_fields($participant_data['event_id']);
         foreach ($required_fields as $field) {
+            if ($field === 'email' && $email_optional) continue;
             if ($field === 'email' && empty($participant_data['email'])) return false;
             if ($field === 'name' && empty($participant_data['name'])) return false;
             if ($field === 'first_name' && empty($participant_data['first_name'])) return false;
@@ -86,6 +89,11 @@ class QR_Kermesse_Participants {
         
         if ($existing) {
             return false; // Email déjà utilisé
+        }
+        
+        // Email vide → NULL (la contrainte UNIQUE (event_id, email) autorise plusieurs NULL)
+        if (empty($participant_data['email'])) {
+            $participant_data['email'] = null;
         }
         
         return $this->database->insert('participants', $participant_data);

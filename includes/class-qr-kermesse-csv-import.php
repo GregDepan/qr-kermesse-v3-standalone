@@ -120,13 +120,15 @@ class QR_Kermesse_CSV_Import {
             return strtolower(trim($col));
         }, $header);
         
-        // Vérifier que la colonne Email existe
+        // Vérifier que les colonnes essentielles existent (email OPTIONNEL depuis 3.0.49 :
+        // import de participants sans adresse mail — recherche au scanner par leur nom)
         $email_index = array_search('email', $header);
-        if ($email_index === false) {
+        $name_index = array_search('nom', $header);
+        if ($name_index === false && $email_index === false) {
             fclose($handle);
             return [
                 'success' => false,
-                'message' => 'La colonne "Email" est obligatoire dans le CSV',
+                'message' => 'Le CSV doit contenir au moins une colonne "Nom" (les colonnes reconnues : Nom, Prénom, Email, Téléphone, Quota invités)',
                 'imported' => 0,
                 'total_rows' => 0,
                 'errors' => []
@@ -165,15 +167,9 @@ class QR_Kermesse_CSV_Import {
                 continue;
             }
             
-            // Récupérer l'email (obligatoire)
-            $email = isset($row[$email_index]) ? trim($row[$email_index]) : '';
-            if (empty($email)) {
-                $errors[] = "Ligne $line_number : Email manquant";
-                continue;
-            }
-            
-            // Valider l'email
-            if (!is_email($email)) {
+            // Récupérer l'email (OPTIONNEL depuis 3.0.49)
+            $email = ($email_index !== false && isset($row[$email_index])) ? trim($row[$email_index]) : '';
+            if (!empty($email) && !is_email($email)) {
                 $errors[] = "Ligne $line_number : Email invalide ($email)";
                 continue;
             }
@@ -182,6 +178,7 @@ class QR_Kermesse_CSV_Import {
             $participant_data = [
                 'event_id' => $event_id,
                 'email' => $email,
+                'email_optional' => empty($email),
                 'name' => ($name_index !== false && isset($row[$name_index])) ? trim($row[$name_index]) : '',
                 'first_name' => ($first_name_index !== false && isset($row[$first_name_index])) ? trim($row[$first_name_index]) : '',
                 'phone' => ($phone_index !== false && isset($row[$phone_index])) ? trim($row[$phone_index]) : '',
@@ -194,12 +191,13 @@ class QR_Kermesse_CSV_Import {
             if ($result) {
                 $imported++;
             } else {
-                // Vérifier si c'est un doublon
-                $existing = $this->database->get_var(
+                // Vérifier si c'est un doublon (seulement si un email est renseigné ;
+                // sans email, l'échec est une erreur SQL — lire la vraie cause)
+                $existing = !empty($email) ? $this->database->get_var(
                     "SELECT id FROM {$this->database->get_table_name('participants')} 
                      WHERE event_id = %d AND email = %s",
                     [$event_id, $email]
-                );
+                ) : null;
                 
                 if ($existing) {
                     $errors[] = "Ligne $line_number : Email déjà existant ($email)";

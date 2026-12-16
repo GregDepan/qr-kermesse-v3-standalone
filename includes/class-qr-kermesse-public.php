@@ -624,7 +624,7 @@ class QR_Kermesse_Public {
                 }
                 searchResultsDiv.innerHTML = results.map(p => `
                     <div class="search-result-item" data-qr="${p.qr_code}">
-                        <strong>${(p.name || '').toUpperCase()}</strong> <span style="color:#888;">${p.email}</span>
+                        <strong>${(p.name || '').toUpperCase()}</strong> <span style="color:#888;">${p.email || 'sans email'}</span>
                     </div>
                 `).join('');
                 searchResultsDiv.style.display = 'block';
@@ -770,7 +770,7 @@ class QR_Kermesse_Public {
                     // Afficher les informations du participant
                     const detailsDiv = document.getElementById('participant-details');
                     detailsDiv.innerHTML = `
-                        <div class="participant-email">📧 ${participant.email}</div>
+                        <div class="participant-email">📧 ${participant.email || 'sans email'}</div>
                         <div class="quota-info">
                             <div class="quota-item">
                                 <div class="quota-label">Quota total</div>
