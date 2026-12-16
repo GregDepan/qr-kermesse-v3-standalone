@@ -809,11 +809,6 @@ class QR_Kermesse_Public {
                         if (remainingQuota >= 15) buttonsHTML += `<button type="button" class="deduct-btn" onclick="deductGuests(15)">15</button>`;
                         if (remainingQuota >= 20) buttonsHTML += `<button type="button" class="deduct-btn" onclick="deductGuests(20)">20</button>`;
                         if (remainingQuota >= 30) buttonsHTML += `<button type="button" class="deduct-btn" onclick="deductGuests(30)">30</button>`;
-                        // Saisie libre : indispensable pour les comptes à gros quota (bouche-trou)
-                        buttonsHTML += `<div style="flex-basis:100%;display:flex;gap:6px;margin-top:6px;">
-                            <input type="number" id="deduct-custom" min="1" max="${remainingQuota}" placeholder="Nombre exact" style="flex:1;padding:8px;border:1px solid #c3c4c7;border-radius:6px;font-size:1em;" onkeydown="if(event.key==='Enter'){var v=parseInt(this.value,10); if(v>=1) deductGuests(v);}">
-                            <button type="button" class="deduct-btn" onclick="var v=parseInt(document.getElementById('deduct-custom').value,10); if(v>=1) deductGuests(v);">OK</button>
-                        </div>`;
                         // Bouton pour tout le quota restant
                         buttonsHTML += `<button type="button" class="deduct-btn" style="background: #ff6b6b; border-color: #ff6b6b;" onclick="deductGuests(${remainingQuota})">TOUT (${remainingQuota})</button>`;
                     }
