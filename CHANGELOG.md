@@ -2,6 +2,12 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.51] - 2026-12-16
+
+### Modifié
+- Scanner : **inchangé** (retour à la version 3.0.49 — la saisie libre de décompte
+  introduite en 3.0.50 a été annulée).
+
 ## [3.0.50] - 2026-12-16
 
 ### Ajouté
