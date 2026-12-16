@@ -2,6 +2,14 @@
 
 Toutes les modifications notables de ce projet seront documentées dans ce fichier.
 
+## [3.0.50] - 2026-12-16
+
+### Ajouté
+- Scanner : **saisie libre du nombre d'invités** quand le quota restant dépasse 10
+  (indispensable pour les comptes « bouche-trou » à gros quota : décompte exact
+  de n'importe quel nombre via champ + OK ou touche Entrée, en plus des boutons
+  1-10 / 15 / 20 / 30 / TOUT).
+
 ## [3.0.49] - 2026-12-16
 
 ### Ajouté
